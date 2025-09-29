@@ -39,9 +39,9 @@ export default function LoginPage() {
   };
 
   return (
-    <div className="min-h-screen bg-gradient-hero dark:bg-gradient-to-br dark:from-secondary-900 dark:to-secondary-800">
-      <div className="container-mobile mx-auto relative flex mobile-full-height items-center justify-center mobile-padding safe-area-inset-all">
-        <Link href="/" className="absolute left-6 top-6 flex items-center gap-2 font-semibold text-slate-700 dark:text-slate-300 hover:text-slate-900 dark:hover:text-slate-100 transition-colors">
+    <div className="min-h-screen bg-gradient-hero dark:bg-gradient-to-br dark:from-secondary-900 dark:to-secondary-800 flex items-center justify-center">
+      <div className="w-full max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 relative safe-area-inset-all">
+        <Link href="/" className="absolute left-4 top-4 flex items-center gap-2 font-semibold text-slate-700 dark:text-slate-300 hover:text-slate-900 dark:hover:text-slate-100 transition-colors">
           <Image
             src="/logo 1.jpg"
             alt="Akili"
@@ -61,7 +61,7 @@ export default function LoginPage() {
           Akili
         </Link>
         
-        <Card className="w-full max-w-md card-polished glass elevation-2xl animate-fade-in">
+        <Card className="w-full max-w-2xl card-polished glass elevation-2xl animate-fade-in">
           <CardHeader className="space-y-2 text-center">
             <CardTitle className="text-display-sm bg-gradient-to-r from-primary-600 to-accent-600 bg-clip-text text-transparent">
               Welcome back
