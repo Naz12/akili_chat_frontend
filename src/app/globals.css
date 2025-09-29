@@ -801,6 +801,15 @@ body {
     }
   }
   
+  @keyframes shimmer {
+    0% {
+      transform: translateX(-100%);
+    }
+    100% {
+      transform: translateX(100%);
+    }
+  }
+  
   .animate-fade-in {
     animation: fadeIn 0.3s ease-out;
   }
@@ -819,6 +828,10 @@ body {
   
   .animate-bounce {
     animation: bounce 1s infinite;
+  }
+  
+  .animate-shimmer {
+    animation: shimmer 2s infinite linear;
   }
   
   /* Focus states */

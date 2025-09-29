@@ -3,6 +3,7 @@ import { Geist, Geist_Mono } from "next/font/google";
 import "./globals.css";
 import { ThemeProvider } from "@/components/theme-provider";
 import { AuthProvider } from "@/components/auth-provider";
+import { NavigationProvider } from "@/hooks/use-navigation";
 import { ConditionalLayout } from "@/components/conditional-layout";
 
 const geistSans = Geist({
@@ -50,9 +51,11 @@ export default function RootLayout({
       <body className={`${geistSans.variable} ${geistMono.variable} antialiased mobile-full-height safe-area-inset-all`}>
         <ThemeProvider>
           <AuthProvider>
-            <ConditionalLayout>
-              {children}
-            </ConditionalLayout>
+            <NavigationProvider>
+              <ConditionalLayout>
+                {children}
+              </ConditionalLayout>
+            </NavigationProvider>
           </AuthProvider>
         </ThemeProvider>
       </body>

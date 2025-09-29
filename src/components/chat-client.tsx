@@ -13,6 +13,8 @@ import { useRouter } from "next/navigation";
 import { useChatSessions } from "@/components/chat-sessions-provider";
 import { getStoredUser } from "@/lib/auth";
 import { usePullToRefresh } from "@/hooks/use-pull-to-refresh";
+import { useChatURLState, useBrowserNavigation } from "@/hooks/use-url-state";
+import { useNavigation } from "@/hooks/use-navigation";
 
 type Chat = { id: string; title: string; messages: ChatMessage[]; sessionId?: string };
 
@@ -69,6 +71,11 @@ export default function ChatClient() {
   const [replyTo, setReplyTo] = React.useState<ChatMessage | null>(null);
   const [user, setUser] = React.useState<ReturnType<typeof getStoredUser>>(null);
   const chatInputRef = React.useRef<{ focus: () => void }>(null);
+  
+  // URL state management
+  const { state: urlState, updateStateImmediate } = useChatURLState();
+  const isBackForward = useBrowserNavigation();
+  const { navigate } = useNavigation();
   
   // Pull to refresh functionality
   const { elementRef: pullToRefreshRef } = usePullToRefresh({
