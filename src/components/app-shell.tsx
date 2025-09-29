@@ -7,6 +7,7 @@ import { Navbar } from "@/components/navbar";
 import { ChatSessionsProvider } from "@/components/chat-sessions-provider";
 import { useAuth } from "@/components/auth-provider";
 import { useSwipeElement } from "@/hooks/use-swipe";
+import { useKeyboardShortcuts } from "@/hooks/use-keyboard-shortcuts";
 
 export function AppShell({ children }: { children: React.ReactNode }) {
   const router = useRouter();
@@ -35,6 +36,37 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     try { router.push(`/chat?c=${newChatId}`); } catch {}
     setSidebarOpen(false);
   };
+
+  // Keyboard shortcuts
+  useKeyboardShortcuts([
+    {
+      key: "k",
+      ctrlKey: true,
+      metaKey: true, // Will work for both Ctrl+K and Cmd+K
+      action: handleNewChat,
+      description: "Create new chat"
+    },
+    {
+      key: "b",
+      ctrlKey: true,
+      metaKey: true,
+      action: () => {
+        if (isLoggedIn) {
+          setSidebarOpen(prev => !prev);
+        }
+      },
+      description: "Toggle sidebar"
+    },
+    {
+      key: "Escape",
+      action: () => {
+        if (sidebarOpen) {
+          setSidebarOpen(false);
+        }
+      },
+      description: "Close sidebar"
+    }
+  ], isLoggedIn);
 
   // Swipe gesture support for mobile sidebar
   useSwipeElement(containerRef, {

@@ -5,13 +5,15 @@ import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
-import { X, MoreVertical, Share2, Pencil, Trash } from "lucide-react";
+import { X, MoreVertical, Share2, Pencil, Trash, Search, Filter, Clock, MessageCircle, Copy, Download, Pin, Archive, CheckSquare, Square, Trash2 } from "lucide-react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { getStoredUser, logout } from "@/lib/auth";
 import { deleteSession, renameSession, listChatSessions } from "@/lib/chat";
 import { useChatSessions } from "@/components/chat-sessions-provider";
 import { UserAvatar } from "@/components/user-avatar";
+import { useIsMac } from "@/hooks/use-keyboard-shortcuts";
 
  
 
@@ -37,6 +39,105 @@ export function Sidebar({
   const [editingId, setEditingId] = React.useState<string | null>(null);
   const [editingTitle, setEditingTitle] = React.useState<string>("");
   const [isSaving, setIsSaving] = React.useState(false);
+  const [searchQuery, setSearchQuery] = React.useState<string>("");
+  const [showFilters, setShowFilters] = React.useState(false);
+  const [bulkMode, setBulkMode] = React.useState(false);
+  const [selectedChats, setSelectedChats] = React.useState<Set<string>>(new Set());
+  const isMac = useIsMac();
+
+  // Filter sessions based on search query
+  const filteredSessions = React.useMemo(() => {
+    if (!searchQuery.trim()) return sessions;
+    
+    const query = searchQuery.toLowerCase();
+    return sessions.filter((session) => {
+      // Search in session title
+      if (session.title?.toLowerCase().includes(query)) return true;
+      
+      // Search in recent messages (first few characters)
+      if (session.messages && session.messages.length > 0) {
+        const lastMessage = session.messages[session.messages.length - 1];
+        if (lastMessage.content.toLowerCase().includes(query)) return true;
+      }
+      
+      return false;
+    });
+  }, [sessions, searchQuery]);
+
+  // Helper function to format relative time
+  const formatRelativeTime = (date: Date) => {
+    const now = new Date();
+    const diffMs = now.getTime() - date.getTime();
+    const diffMins = Math.floor(diffMs / (1000 * 60));
+    const diffHours = Math.floor(diffMins / 60);
+    const diffDays = Math.floor(diffHours / 24);
+
+    if (diffMins < 1) return "Just now";
+    if (diffMins < 60) return `${diffMins}m ago`;
+    if (diffHours < 24) return `${diffHours}h ago`;
+    if (diffDays < 7) return `${diffDays}d ago`;
+    
+    return date.toLocaleDateString(undefined, { 
+      month: 'short', 
+      day: 'numeric' 
+    });
+  };
+
+  // Helper function to check if chat is recent (within 24 hours)
+  const isRecentChat = (createdAt: string) => {
+    const chatDate = new Date(createdAt);
+    const now = new Date();
+    const diffHours = (now.getTime() - chatDate.getTime()) / (1000 * 60 * 60);
+    return diffHours < 24;
+  };
+
+  // Bulk action handlers
+  const handleSelectAll = () => {
+    if (selectedChats.size === filteredSessions.length) {
+      setSelectedChats(new Set());
+    } else {
+      setSelectedChats(new Set(filteredSessions.map(s => s.id)));
+    }
+  };
+
+  const handleBulkDelete = async () => {
+    if (selectedChats.size === 0) return;
+    
+    const count = selectedChats.size;
+    if (!window.confirm(`Delete ${count} chat${count > 1 ? 's' : ''}? This cannot be undone.`)) {
+      return;
+    }
+
+    try {
+      for (const chatId of selectedChats) {
+        await deleteSession(chatId);
+      }
+      
+      // Navigate away if active chat was deleted
+      if (selectedChats.has(activeId)) {
+        const remaining = sessions.filter(s => !selectedChats.has(s.id));
+        if (remaining.length > 0) {
+          try {
+            router.replace(`/chat?c=${remaining[0].id}`);
+          } catch {}
+        } else {
+          try {
+            router.replace("/chat");
+          } catch {}
+        }
+      }
+      
+      await refreshSessions();
+    } finally {
+      setSelectedChats(new Set());
+      setBulkMode(false);
+    }
+  };
+
+  const exitBulkMode = () => {
+    setBulkMode(false);
+    setSelectedChats(new Set());
+  };
 
   React.useEffect(() => {
     const handler = (e: KeyboardEvent) => {
@@ -94,14 +195,104 @@ export function Sidebar({
 
         {/* Section 2: Actions (fixed) */}
         <div className="-mx-4 bg-background/95 px-4 py-3 backdrop-blur md:mx-0">
+          {!bulkMode ? (
+            <div className="flex gap-2">
+              <TooltipProvider>
+                <Tooltip>
+                  <TooltipTrigger asChild>
+                    <Button
+                      onClick={onNewChat}
+                      className="flex-1 bg-gradient-primary-soft text-white elevation-sm interactive-button radius-lg focus-ring touch-target mobile-focus"
+                    >
+                      New Chat
+                    </Button>
+                  </TooltipTrigger>
+                  <TooltipContent>
+                    <p>Create new chat ({isMac ? '⌘' : 'Ctrl'}+K)</p>
+                  </TooltipContent>
+                </Tooltip>
+              </TooltipProvider>
+              <Button
+                variant="ghost"
+                size="icon"
+                onClick={() => setBulkMode(true)}
+                className="interactive-button radius-lg focus-ring touch-target mobile-focus"
+                title="Select multiple chats"
+              >
+                <CheckSquare className="h-4 w-4" />
+              </Button>
+            </div>
+          ) : (
+            <div className="space-y-2">
+              <div className="flex items-center justify-between">
+                <span className="text-responsive-sm text-muted-foreground">
+                  {selectedChats.size} selected
+                </span>
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  onClick={exitBulkMode}
+                  className="text-responsive-xs interactive-button radius-md focus-ring"
+                >
+                  Cancel
+                </Button>
+              </div>
+              <div className="flex gap-2">
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  onClick={handleSelectAll}
+                  className="flex-1 interactive-button radius-md focus-ring touch-target"
+                >
+                  {selectedChats.size === filteredSessions.length ? "Deselect All" : "Select All"}
+                </Button>
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  onClick={handleBulkDelete}
+                  disabled={selectedChats.size === 0}
+                  className="text-error hover:bg-error-subtle interactive-button radius-md focus-ring touch-target"
+                >
+                  <Trash2 className="h-4 w-4 mr-1" />
+                  Delete ({selectedChats.size})
+                </Button>
+              </div>
+            </div>
+          )}
+        </div>
+
+        {/* Section 2.5: Search & Filter */}
+        <div className="-mx-4 bg-background/95 px-4 py-2 backdrop-blur md:mx-0 border-b border-border/30">
           <div className="flex gap-2">
+            <div className="relative flex-1">
+              <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+              <Input
+                placeholder="Search chats..."
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                className="pl-9 pr-3 h-8 text-responsive-sm border-border/50 focus-ring input-polished"
+              />
+            </div>
             <Button
-              onClick={onNewChat}
-              className="w-full bg-gradient-primary-soft text-white elevation-sm interactive-button radius-lg focus-ring touch-target mobile-focus"
+              variant="ghost"
+              size="icon"
+              onClick={() => setShowFilters(!showFilters)}
+              className={cn(
+                "h-8 w-8 interactive-button radius-md focus-ring touch-target-sm",
+                showFilters && "bg-accent text-accent-foreground"
+              )}
             >
-              New Chat
+              <Filter className="h-4 w-4" />
+              <span className="sr-only">Toggle filters</span>
             </Button>
           </div>
+          
+          {/* Search results indicator */}
+          {searchQuery.trim() && (
+            <div className="mt-2 text-responsive-xs text-muted-foreground">
+              {filteredSessions.length} of {sessions.length} chats
+            </div>
+          )}
         </div>
 
         {/* Section 3: Chats (scrollable) */}
@@ -116,18 +307,24 @@ export function Sidebar({
               ))}
             </div>
           ) : sessions.length === 0 ? (
-            <p className="text-body-sm text-muted-foreground">No chats yet</p>
+            <p className="text-body-sm text-muted-foreground px-2">No chats yet</p>
+          ) : filteredSessions.length === 0 && searchQuery.trim() ? (
+            <p className="text-body-sm text-muted-foreground px-2">No chats match your search</p>
           ) : (
-            sessions.map((c) => {
+            filteredSessions.map((c) => {
               const isActive = c.id === activeId;
               return (
                 <div key={c.id} className="relative">
                   <div
                     className={cn(
-                      "group flex items-center justify-between gap-2 truncate radius-lg px-3 py-2 text-body-sm interactive hover:elevation-sm transition-all duration-200 mobile-nav-item mobile-focus",
+                      "group flex items-start justify-between gap-2 radius-lg px-3 py-2 text-body-sm interactive hover:elevation-sm transition-all duration-200 mobile-nav-item mobile-focus",
                       "hover:bg-accent hover:text-accent-foreground",
                       isActive && "bg-accent text-accent-foreground elevation-sm border border-border/50"
                     )}
+                    onContextMenu={(e) => {
+                      e.preventDefault();
+                      setOpenMenuId((prev) => (prev === c.id ? null : c.id));
+                    }}
                   >
                     {editingId === c.id ? (
                       <form
@@ -142,7 +339,12 @@ export function Sidebar({
                           setIsSaving(true);
                           try {
                             const res = await renameSession(c.id, next);
-                            upsertSession({ id: res.id, title: res.title });
+                            upsertSession({ 
+                              id: res.id, 
+                              title: res.title, 
+                              created_at: c.created_at,
+                              messages: c.messages 
+                            });
                           } finally {
                             setIsSaving(false);
                             setEditingId(null);
@@ -162,7 +364,12 @@ export function Sidebar({
                             setIsSaving(true);
                             try {
                               const res = await renameSession(c.id, next);
-                              upsertSession({ id: res.id, title: res.title });
+                              upsertSession({ 
+                                id: res.id, 
+                                title: res.title, 
+                                created_at: c.created_at,
+                                messages: c.messages 
+                              });
                             } finally {
                               setIsSaving(false);
                               setEditingId(null);
@@ -179,33 +386,124 @@ export function Sidebar({
                         />
                       </form>
                     ) : (
-                      <Link
-                        href={`/chat?c=${c.id}`}
-                        className="min-w-0 flex-1 truncate"
-                        onClick={() => setOpenMenuId(null)}
-                      >
-                        {c.title}
-                      </Link>
+                      <div className="min-w-0 flex-1 flex items-center gap-2">
+                        {/* Checkbox for bulk selection */}
+                        {bulkMode && (
+                          <Button
+                            variant="ghost"
+                            size="icon"
+                            onClick={(e) => {
+                              e.preventDefault();
+                              e.stopPropagation();
+                              const newSelected = new Set(selectedChats);
+                              if (newSelected.has(c.id)) {
+                                newSelected.delete(c.id);
+                              } else {
+                                newSelected.add(c.id);
+                              }
+                              setSelectedChats(newSelected);
+                            }}
+                            className="h-6 w-6 flex-shrink-0 interactive-button radius-sm focus-ring touch-target-sm"
+                          >
+                            {selectedChats.has(c.id) ? (
+                              <CheckSquare className="h-4 w-4 text-primary" />
+                            ) : (
+                              <Square className="h-4 w-4 text-muted-foreground" />
+                            )}
+                          </Button>
+                        )}
+
+                        {/* Chat link content */}
+                        <Link
+                          href={`/chat?c=${c.id}`}
+                          className="min-w-0 flex-1"
+                          onClick={(e) => {
+                            if (bulkMode) {
+                              e.preventDefault();
+                              const newSelected = new Set(selectedChats);
+                              if (newSelected.has(c.id)) {
+                                newSelected.delete(c.id);
+                              } else {
+                                newSelected.add(c.id);
+                              }
+                              setSelectedChats(newSelected);
+                            } else {
+                              setOpenMenuId(null);
+                            }
+                          }}
+                        >
+                          <div className="flex items-center gap-2 min-w-0">
+                            {/* Activity indicator for recent chats */}
+                            {!bulkMode && isRecentChat(c.created_at) && (
+                              <div className="h-2 w-2 bg-primary radius-full animate-pulse flex-shrink-0" />
+                            )}
+                            
+                            {/* Message count indicator */}
+                            {!bulkMode && c.messages && c.messages.length > 0 && (
+                              <MessageCircle className="h-3 w-3 text-muted-foreground flex-shrink-0" />
+                            )}
+                            
+                            {/* Chat title */}
+                            <span className="truncate flex-1">{c.title}</span>
+                          </div>
+                          
+                          {/* Time indicator */}
+                          {!bulkMode && (
+                            <div className="flex items-center gap-1 mt-0.5 text-responsive-xs text-muted-foreground">
+                              <Clock className="h-3 w-3" />
+                              <span>{formatRelativeTime(new Date(c.created_at))}</span>
+                              {c.messages && (
+                                <span className="ml-1">• {c.messages.length} messages</span>
+                              )}
+                            </div>
+                          )}
+                        </Link>
+                      </div>
                     )}
-                    <Button
-                      variant="ghost"
-                      size="icon"
-                      aria-label="More options"
-                      className="opacity-0 group-hover:opacity-100 transition-opacity interactive-scale radius-sm touch-target-sm mobile-focus"
-                      onClick={(e) => {
-                        e.preventDefault();
-                        e.stopPropagation();
-                        setOpenMenuId((prev) => (prev === c.id ? null : c.id));
-                      }}
-                    >
-                      <MoreVertical className="h-4 w-4" />
-                    </Button>
+                    {!bulkMode && (
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        aria-label="More options"
+                        className="opacity-0 group-hover:opacity-100 transition-opacity interactive-scale radius-sm touch-target-sm mobile-focus"
+                        onClick={(e) => {
+                          e.preventDefault();
+                          e.stopPropagation();
+                          setOpenMenuId((prev) => (prev === c.id ? null : c.id));
+                        }}
+                      >
+                        <MoreVertical className="h-4 w-4" />
+                      </Button>
+                    )}
                   </div>
 
                   {openMenuId === c.id ? (
-                    <div className="absolute right-0 top-10 z-[100] w-36 card-polished elevation-xl animate-scale-in p-1">
+                    <div className="absolute right-0 top-10 z-[100] w-44 card-polished elevation-xl animate-scale-in p-1 border-border">
+                      {/* Copy chat content */}
                       <button
-                        className="flex w-full items-center gap-2 radius-sm px-2 py-2 text-left text-sm interactive hover:bg-primary-subtle focus-ring"
+                        className="flex w-full items-center gap-2 radius-sm px-2 py-2 text-left text-responsive-sm interactive hover:bg-primary-subtle focus-ring"
+                        onClick={async (e) => {
+                          e.preventDefault();
+                          e.stopPropagation();
+                          try {
+                            if (c.messages && navigator.clipboard?.writeText) {
+                              const content = c.messages.map((m) => `${m.role}: ${m.content}`).join('\n\n');
+                              await navigator.clipboard.writeText(content);
+                              setCopiedId(c.id + "_content");
+                              setTimeout(() => setCopiedId((prev) => (prev === c.id + "_content" ? null : prev)), 1500);
+                            }
+                          } finally {
+                            setOpenMenuId(null);
+                          }
+                        }}
+                      >
+                        <Copy className="h-4 w-4" />
+                        <span>{copiedId === c.id + "_content" ? "Content copied" : "Copy content"}</span>
+                      </button>
+
+                      {/* Share link */}
+                      <button
+                        className="flex w-full items-center gap-2 radius-sm px-2 py-2 text-left text-responsive-sm interactive hover:bg-primary-subtle focus-ring"
                         onClick={async (e) => {
                           e.preventDefault();
                           e.stopPropagation();
@@ -215,8 +513,8 @@ export function Sidebar({
                               await navigator.share({ title: c.title || "Chat", url });
                             } else if (navigator.clipboard?.writeText) {
                               await navigator.clipboard.writeText(url);
-                              setCopiedId(c.id);
-                              setTimeout(() => setCopiedId((prev) => (prev === c.id ? null : prev)), 1500);
+                              setCopiedId(c.id + "_link");
+                              setTimeout(() => setCopiedId((prev) => (prev === c.id + "_link" ? null : prev)), 1500);
                             }
                           } finally {
                             setOpenMenuId(null);
@@ -224,10 +522,43 @@ export function Sidebar({
                         }}
                       >
                         <Share2 className="h-4 w-4" />
-                        <span>{copiedId === c.id ? "Link copied" : "Share"}</span>
+                        <span>{copiedId === c.id + "_link" ? "Link copied" : "Share link"}</span>
                       </button>
+
+                      {/* Export/Download */}
                       <button
-                        className="flex w-full items-center gap-2 radius-sm px-2 py-2 text-left text-sm interactive hover:bg-primary-subtle focus-ring"
+                        className="flex w-full items-center gap-2 radius-sm px-2 py-2 text-left text-responsive-sm interactive hover:bg-primary-subtle focus-ring"
+                        onClick={(e) => {
+                          e.preventDefault();
+                          e.stopPropagation();
+                          try {
+                            if (c.messages) {
+                              const content = c.messages.map((m) => `${m.role.toUpperCase()}: ${m.content}`).join('\n\n');
+                              const blob = new Blob([content], { type: 'text/plain' });
+                              const url = URL.createObjectURL(blob);
+                              const a = document.createElement('a');
+                              a.href = url;
+                              a.download = `${c.title || 'chat'}.txt`;
+                              document.body.appendChild(a);
+                              a.click();
+                              document.body.removeChild(a);
+                              URL.revokeObjectURL(url);
+                            }
+                          } finally {
+                            setOpenMenuId(null);
+                          }
+                        }}
+                      >
+                        <Download className="h-4 w-4" />
+                        <span>Export as text</span>
+                      </button>
+
+                      {/* Divider */}
+                      <div className="my-1 h-px bg-border/50" />
+
+                      {/* Rename */}
+                      <button
+                        className="flex w-full items-center gap-2 radius-sm px-2 py-2 text-left text-responsive-sm interactive hover:bg-primary-subtle focus-ring"
                         onClick={(e) => {
                           e.preventDefault();
                           e.stopPropagation();
@@ -239,8 +570,33 @@ export function Sidebar({
                         <Pencil className="h-4 w-4" />
                         <span>Rename</span>
                       </button>
+
+                      {/* Pin/Unpin - Future feature */}
                       <button
-                        className="flex w-full items-center gap-2 radius-sm px-2 py-2 text-left text-sm text-error interactive hover:bg-error-subtle focus-ring"
+                        className="flex w-full items-center gap-2 radius-sm px-2 py-2 text-left text-responsive-sm interactive hover:bg-primary-subtle focus-ring opacity-50 cursor-not-allowed"
+                        disabled
+                        title="Coming in a future update"
+                      >
+                        <Pin className="h-4 w-4" />
+                        <span>Pin chat</span>
+                      </button>
+
+                      {/* Archive - Future feature */}
+                      <button
+                        className="flex w-full items-center gap-2 radius-sm px-2 py-2 text-left text-responsive-sm interactive hover:bg-primary-subtle focus-ring opacity-50 cursor-not-allowed"
+                        disabled
+                        title="Coming in a future update"
+                      >
+                        <Archive className="h-4 w-4" />
+                        <span>Archive</span>
+                      </button>
+
+                      {/* Divider */}
+                      <div className="my-1 h-px bg-border/50" />
+
+                      {/* Delete */}
+                      <button
+                        className="flex w-full items-center gap-2 radius-sm px-2 py-2 text-left text-responsive-sm text-error interactive hover:bg-error-subtle focus-ring"
                         onClick={async (e) => {
                           e.preventDefault();
                           e.stopPropagation();

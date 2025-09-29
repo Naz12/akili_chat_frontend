@@ -1,9 +1,9 @@
 "use client";
 
 import * as React from "react";
-import { listChatSessions } from "@/lib/chat";
+import { listChatSessions, ChatSessionSummary } from "@/lib/chat";
 
-type Session = { id: string; title: string };
+type Session = ChatSessionSummary;
 
 type ChatSessionsContextValue = {
   sessions: Session[];
@@ -21,8 +21,13 @@ export function ChatSessionsProvider({ children }: { children: React.ReactNode }
   const refreshSessions = React.useCallback(async () => {
     setLoading(true);
     try {
-      const data = await listChatSessions({ with_messages: false });
-      setSessions(data.map((s) => ({ id: s.id, title: s.title || "Untitled" })));
+      const data = await listChatSessions({ with_messages: true });
+      setSessions(data.map((s) => ({ 
+        id: s.id, 
+        title: s.title || "Untitled",
+        created_at: s.created_at,
+        messages: s.messages || []
+      })));
     } catch {
       setSessions([]);
     } finally {
@@ -36,7 +41,7 @@ export function ChatSessionsProvider({ children }: { children: React.ReactNode }
       if (existing) {
         return prev.map((s) => (s.id === session.id ? { ...s, ...session } : s));
       }
-      return [{ id: session.id, title: session.title || "Untitled" }, ...prev].slice(0, 10);
+      return [session, ...prev].slice(0, 10);
     });
   }, []);
 

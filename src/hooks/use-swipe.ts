@@ -85,7 +85,7 @@ export function useSwipe({
 }
 
 export function useSwipeElement(
-  ref: React.RefObject<HTMLElement>,
+  ref: React.RefObject<HTMLElement | null>,
   options: SwipeInput
 ) {
   const handlers = useSwipe(options);
