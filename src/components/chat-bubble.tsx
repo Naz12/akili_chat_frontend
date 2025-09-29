@@ -126,7 +126,7 @@ export function ChatBubble({
             <div className="text-caption-md text-muted-foreground mb-1 mr-2 text-right">
               Replying to {message.quotedMessage.role}
             </div>
-            <div className="rounded-lg border border-border/30 bg-muted/40 p-3 text-body-sm relative">
+            <div className="radius-lg border border-border/30 bg-muted/40 p-3 text-body-sm relative elevation-xs">
               {/* Arrow pointing to the quoted message */}
               <div className="absolute -bottom-2 right-4 w-0 h-0 border-l-6 border-r-6 border-t-6 border-l-transparent border-r-transparent border-t-muted/40"></div>
               <div className="prose prose-sm prose-zinc dark:prose-invert max-w-none">
@@ -145,10 +145,10 @@ export function ChatBubble({
         {/* Main message bubble */}
         <div
           className={cn(
-            "max-w-[80%] rounded-2xl px-4 py-3 text-body-sm leading-relaxed shadow-sm transition-all duration-200 hover:shadow-md relative",
+            "max-w-[80%] radius-2xl px-4 py-3 text-body-sm leading-relaxed elevation-sm interactive transition-all duration-200 relative",
             isUser
-              ? "bg-white text-black rounded-br-sm border border-gray-200"
-              : "bg-card text-foreground rounded-bl-sm border border-border/50",
+              ? "bg-white text-black radius-br-sm border border-gray-200 elevation-xs"
+              : "bg-card text-foreground radius-bl-sm border border-border/50 elevation-xs",
             className
           )}
         >

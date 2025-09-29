@@ -72,7 +72,7 @@ export function Sidebar({
       <aside
         className={cn(
           // shared
-          "z-50 flex flex-col overflow-y-auto overflow-x-visible border-r border-zinc-300/50 dark:border-zinc-700/60 bg-background transition-all duration-200 ease-in-out",
+          "z-50 flex flex-col overflow-y-auto overflow-x-visible sidebar-polished transition-all duration-200 ease-in-out",
           // mobile: overlay slide in/out
           "fixed inset-y-0 left-0 w-[85vw] max-w-[95vw] md:hidden",
           open ? "translate-x-0" : "-translate-x-full",
@@ -97,7 +97,7 @@ export function Sidebar({
           <div className="flex gap-2">
             <Button
               onClick={onNewChat}
-              className="w-full bg-gradient-primary-soft text-white hover:bg-gradient-primary shadow-sm hover:shadow-md transition-all duration-200 active:scale-95"
+              className="w-full bg-gradient-primary-soft text-white elevation-sm interactive-button radius-lg focus-ring"
             >
               New Chat
             </Button>
@@ -124,9 +124,9 @@ export function Sidebar({
                 <div key={c.id} className="relative">
                   <div
                     className={cn(
-                      "group flex items-center justify-between gap-2 truncate rounded-md px-3 py-2 text-body-sm transition-all duration-200",
+                      "group flex items-center justify-between gap-2 truncate radius-lg px-3 py-2 text-body-sm interactive hover:elevation-sm transition-all duration-200",
                       "hover:bg-accent hover:text-accent-foreground",
-                      isActive && "bg-accent text-accent-foreground shadow-sm border border-border/50"
+                      isActive && "bg-accent text-accent-foreground elevation-sm border border-border/50"
                     )}
                   >
                     {editingId === c.id ? (
@@ -191,7 +191,7 @@ export function Sidebar({
                       variant="ghost"
                       size="icon"
                       aria-label="More options"
-                      className="opacity-0 group-hover:opacity-100 transition-opacity"
+                      className="opacity-0 group-hover:opacity-100 transition-opacity interactive-scale radius-sm"
                       onClick={(e) => {
                         e.preventDefault();
                         e.stopPropagation();
@@ -203,9 +203,9 @@ export function Sidebar({
                   </div>
 
                   {openMenuId === c.id ? (
-                    <div className="absolute right-0 top-10 z-[100] w-36 rounded-md border bg-white dark:bg-zinc-900 p-1 shadow-xl border-zinc-200 dark:border-zinc-700">
+                    <div className="absolute right-0 top-10 z-[100] w-36 card-polished elevation-xl animate-scale-in p-1">
                       <button
-                        className="flex w-full items-center gap-2 rounded-sm px-2 py-2 text-left text-sm hover:bg-zinc-100 dark:hover:bg-zinc-800"
+                        className="flex w-full items-center gap-2 radius-sm px-2 py-2 text-left text-sm interactive hover:bg-primary-subtle focus-ring"
                         onClick={async (e) => {
                           e.preventDefault();
                           e.stopPropagation();
@@ -227,7 +227,7 @@ export function Sidebar({
                         <span>{copiedId === c.id ? "Link copied" : "Share"}</span>
                       </button>
                       <button
-                        className="flex w-full items-center gap-2 rounded-sm px-2 py-2 text-left text-sm hover:bg-zinc-100 dark:hover:bg-zinc-800"
+                        className="flex w-full items-center gap-2 radius-sm px-2 py-2 text-left text-sm interactive hover:bg-primary-subtle focus-ring"
                         onClick={(e) => {
                           e.preventDefault();
                           e.stopPropagation();
@@ -240,7 +240,7 @@ export function Sidebar({
                         <span>Rename</span>
                       </button>
                       <button
-                        className="flex w-full items-center gap-2 rounded-sm px-2 py-2 text-left text-sm text-red-600 hover:bg-zinc-100 dark:hover:bg-zinc-800"
+                        className="flex w-full items-center gap-2 radius-sm px-2 py-2 text-left text-sm text-error interactive hover:bg-error-subtle focus-ring"
                         onClick={async (e) => {
                           e.preventDefault();
                           e.stopPropagation();
@@ -320,9 +320,9 @@ function ProfileFooter({ userName, userEmail }: { userName?: string | null; user
 
   if (!userName) return null;
   return (
-    <div className="sticky bottom-0 z-10 -mx-4 border-t bg-background/95 px-4 py-3 backdrop-blur">
+    <div className="sticky bottom-0 z-10 -mx-4 border-t bg-background/95 px-4 py-3 backdrop-blur-md elevation-sm">
       <div className="relative group">
-        <div className="flex items-center gap-3 rounded-md px-2 py-2 hover:bg-zinc-100 dark:hover:bg-zinc-800">
+        <div className="flex items-center gap-3 radius-lg px-2 py-2 interactive hover:elevation-sm transition-all duration-200">
           <Link href="/profile" className="flex items-center gap-3 min-w-0 flex-1">
             <UserAvatar name={userName} size={28} />
             <div className="min-w-0">
@@ -346,7 +346,7 @@ function ProfileFooter({ userName, userEmail }: { userName?: string | null; user
         </div>
 
         {showMenu && (
-          <div className="absolute bottom-full right-0 mb-2 w-32 rounded-md border bg-white dark:bg-zinc-900 p-1 shadow-xl border-zinc-200 dark:border-zinc-700">
+          <div className="absolute bottom-full right-0 mb-2 w-32 card-polished elevation-xl animate-scale-in p-1">
             <button
               className="flex w-full items-center gap-2 rounded-sm px-2 py-1.5 text-sm hover:bg-zinc-100 dark:hover:bg-zinc-800"
               onClick={handleLogout}

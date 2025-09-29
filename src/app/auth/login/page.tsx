@@ -61,7 +61,7 @@ export default function LoginPage() {
           Akili
         </Link>
         
-        <Card className="w-full max-w-md shadow-xl border-0 bg-white/90 dark:bg-card/90 backdrop-blur-sm">
+        <Card className="w-full max-w-md card-polished glass elevation-2xl animate-fade-in">
           <CardHeader className="space-y-2 text-center">
             <CardTitle className="text-display-sm bg-gradient-to-r from-primary-600 to-accent-600 bg-clip-text text-transparent">
               Welcome back
@@ -87,7 +87,7 @@ export default function LoginPage() {
                       placeholder="you@example.com"
                       required
                       disabled={isSubmitting}
-                      className="pl-10 h-11 border-border focus:border-primary focus:ring-primary/20"
+                      className="pl-10 h-11 input-polished focus-ring"
                     />
                   </div>
                 </div>
@@ -105,7 +105,7 @@ export default function LoginPage() {
                       placeholder="••••••••"
                       required
                       disabled={isSubmitting}
-                      className="pl-10 pr-10 h-11 border-border focus:border-primary focus:ring-primary/20"
+                      className="pl-10 pr-10 h-11 input-polished focus-ring"
                     />
                     <button
                       type="button"
@@ -120,13 +120,13 @@ export default function LoginPage() {
               </div>
 
               {error && (
-                <div className="p-3 rounded-md bg-error-subtle border border-destructive/20">
+                <div className="p-3 radius-lg bg-error-subtle border border-destructive/20 animate-slide-in">
                   <p className="text-body-sm text-error">{error}</p>
                 </div>
               )}
 
               <Button 
-                className="w-full h-11 bg-gradient-primary text-white text-button-md hover:bg-gradient-primary transition-all duration-200 shadow-lg hover:shadow-xl" 
+                className="w-full h-11 bg-gradient-primary text-white text-button-md elevation-sm interactive-button radius-lg focus-ring" 
                 type="submit" 
                 disabled={isSubmitting}
               >

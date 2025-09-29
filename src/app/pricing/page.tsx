@@ -92,8 +92,8 @@ export default function PricingPage() {
             </div>
           ) : (
             <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
-              {plans.map((p) => (
-                <Card key={p.id} className="flex flex-col">
+              {plans.map((p, index) => (
+                <Card key={p.id} className="flex flex-col card-polished animate-fade-in" style={{animationDelay: `${index * 0.1}s`}}>
                     <CardHeader>
                     <CardTitle>{p.name}</CardTitle>
                     <CardDescription>
@@ -114,7 +114,7 @@ export default function PricingPage() {
                     </ul>
                   </CardContent>
                   <CardFooter>
-                    <Button className="w-full" disabled={checkingOut === String(p.id)} onClick={() => onSelectPlan(String(p.id))}>
+                    <Button className="w-full button-polished elevation-sm focus-ring" disabled={checkingOut === String(p.id)} onClick={() => onSelectPlan(String(p.id))}>
                       {checkingOut === p.id ? "Redirecting..." : "Get started"}
                     </Button>
                   </CardFooter>

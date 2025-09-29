@@ -11,7 +11,8 @@ export default function Home() {
         <div className="flex flex-col items-center gap-3 sm:flex-row">
           <Link
             href="/chat"
-            className="text-button-md inline-flex h-11 items-center justify-center rounded-md bg-gradient-primary text-white px-6 transition-all duration-200 hover:bg-gradient-primary shadow-lg hover:shadow-xl hover:scale-105"
+            className="text-button-md inline-flex h-11 items-center justify-center bg-gradient-primary text-white px-6 elevation-lg interactive-button radius-lg focus-ring animate-fade-in"
+            style={{animationDelay: '0.1s'}}
           >
             Start chatting
           </Link>
@@ -19,7 +20,8 @@ export default function Home() {
             href="https://nextjs.org"
             target="_blank"
             rel="noreferrer"
-            className="text-button-md inline-flex h-11 items-center justify-center rounded-md border border-border px-6 transition-all duration-200 bg-primary-subtle"
+            className="text-button-md inline-flex h-11 items-center justify-center border border-border px-6 bg-primary-subtle interactive-button radius-lg focus-ring animate-fade-in"
+            style={{animationDelay: '0.2s'}}
           >
             Learn more
           </a>
