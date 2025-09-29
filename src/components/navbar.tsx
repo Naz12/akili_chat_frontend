@@ -29,7 +29,7 @@ export function Navbar({ onToggleSidebar, sidebarOpen }: { onToggleSidebar?: () 
               <span className="sr-only">Collapse sidebar</span>
             </Button>
           )}
-          <Link href={brandHref} className="flex items-center gap-2 font-semibold">
+          <Link href={brandHref} className="flex items-center gap-2">
             <Image
               src="/logo 1.jpg"
               alt="Akili"
@@ -48,7 +48,7 @@ export function Navbar({ onToggleSidebar, sidebarOpen }: { onToggleSidebar?: () 
             />
             {/* Show "Akili" text only when sidebar is closed or user is not logged in */}
             {(!isLoggedIn || !sidebarOpen) && (
-              <span className="text-lg font-semibold">Akili</span>
+              <span className="text-heading-md">Akili</span>
             )}
             {isLoggedIn && sidebarOpen && (
               <span className="sr-only">Akili</span>

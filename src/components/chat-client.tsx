@@ -283,24 +283,24 @@ export default function ChatClient() {
     return (
       <div className="flex justify-center items-center h-full min-h-[400px] animate-in fade-in-50 duration-500">
         <div className="text-center max-w-md">
-          <div className="text-3xl font-bold bg-gradient-to-r from-primary to-primary/70 bg-clip-text text-transparent mb-3">
+          <div className="text-display-md bg-gradient-to-r from-primary to-primary/70 bg-clip-text text-transparent mb-3">
             Hey there, {user.name}! 👋
           </div>
-          <div className="text-lg text-muted-foreground mb-6">
+          <div className="text-body-lg text-muted-foreground mb-6">
             What can I do for you today?
           </div>
-          <div className="grid grid-cols-1 gap-3 text-sm">
+          <div className="grid grid-cols-1 gap-3 text-body-sm">
             <div className="p-3 rounded-lg border border-border/50 bg-card/50 hover:bg-card/80 transition-colors cursor-pointer">
-              <div className="font-medium">💡 Ask me anything</div>
-              <div className="text-muted-foreground">Get help with coding, writing, or problem-solving</div>
+              <div className="text-label-lg">💡 Ask me anything</div>
+              <div className="text-body-sm text-muted-foreground">Get help with coding, writing, or problem-solving</div>
             </div>
             <div className="p-3 rounded-lg border border-border/50 bg-card/50 hover:bg-card/80 transition-colors cursor-pointer">
-              <div className="font-medium">🔍 Research & Analysis</div>
-              <div className="text-muted-foreground">I can help you research topics and analyze information</div>
+              <div className="text-label-lg">🔍 Research & Analysis</div>
+              <div className="text-body-sm text-muted-foreground">I can help you research topics and analyze information</div>
             </div>
             <div className="p-3 rounded-lg border border-border/50 bg-card/50 hover:bg-card/80 transition-colors cursor-pointer">
-              <div className="font-medium">✍️ Creative Writing</div>
-              <div className="text-muted-foreground">Need help with content creation or editing?</div>
+              <div className="text-label-lg">✍️ Creative Writing</div>
+              <div className="text-body-sm text-muted-foreground">Need help with content creation or editing?</div>
             </div>
           </div>
         </div>
@@ -327,7 +327,7 @@ export default function ChatClient() {
                           <div className="h-2 w-2 animate-bounce rounded-full bg-primary/60 [animation-delay:-0.15s]"></div>
                           <div className="h-2 w-2 animate-bounce rounded-full bg-primary/60"></div>
                         </div>
-                        <span className="text-muted-foreground font-medium">Akili is thinking...</span>
+                        <span className="text-body-sm text-muted-foreground font-medium">Akili is thinking...</span>
                       </div>
                     </div>
                   )}
@@ -346,7 +346,7 @@ export default function ChatClient() {
               replyTo={replyTo?.role === "assistant" ? { id: replyTo.id, preview: toTwoLinePreview(replyTo.content) } : undefined}
               onCancelReply={() => setReplyTo(null)}
             />
-            <p className="mt-2 text-center text-xs text-muted-foreground">
+            <p className="mt-2 text-center text-caption-md text-muted-foreground">
               Press Enter to send, Shift+Enter for newline
             </p>
           </div>

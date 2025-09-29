@@ -58,15 +58,15 @@ export const ChatInput = React.forwardRef<
   return (
     <div className={cn("flex flex-col gap-2", className)}>
       {replyTo && (
-        <div className="flex items-start justify-between rounded-lg border bg-muted/40 p-3 text-xs animate-in slide-in-from-top-2 duration-200">
+        <div className="flex items-start justify-between rounded-lg border bg-muted/40 p-3 text-caption-md animate-in slide-in-from-top-2 duration-200">
           <div className="pr-2">
-            <div className="font-medium text-foreground">
+            <div className="text-label-md text-foreground">
               Replying to assistant
             </div>
-            <div className="mt-1 line-clamp-2 whitespace-pre-wrap text-muted-foreground">
+            <div className="mt-1 line-clamp-2 whitespace-pre-wrap text-caption-md text-muted-foreground">
               {replyTo.preview}
             </div>
-            <div className="mt-1 text-[10px] text-muted-foreground/70">
+            <div className="mt-1 text-caption-md text-muted-foreground/70">
               ref:{replyTo.id}
             </div>
           </div>
@@ -90,7 +90,7 @@ export const ChatInput = React.forwardRef<
           onChange={(e) => setValue(e.target.value)}
           onKeyDown={onKeyDown}
           placeholder={placeholder ?? "Send a message..."}
-          className="w-full resize-none rounded-lg pr-12 px-3 py-2 text-sm shadow-sm focus-visible:ring-2 focus-visible:ring-primary/20 border-2 transition-all duration-200"
+          className="w-full resize-none rounded-lg pr-12 px-3 py-2 text-body-sm shadow-sm focus-visible:ring-2 focus-visible:ring-primary/20 border-2 transition-all duration-200"
           disabled={disabled || isSubmitting}
           rows={1}
         />
@@ -108,7 +108,7 @@ export const ChatInput = React.forwardRef<
           )}
         </Button>
         {value.trim() && (
-          <div className="absolute right-12 bottom-2 text-xs text-muted-foreground/70">
+          <div className="absolute right-12 bottom-2 text-caption-md text-muted-foreground/70">
             {value.length}/2000
           </div>
         )}

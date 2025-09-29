@@ -63,10 +63,10 @@ export default function LoginPage() {
         
         <Card className="w-full max-w-md shadow-xl border-0 bg-white/80 dark:bg-slate-900/80 backdrop-blur-sm">
           <CardHeader className="space-y-2 text-center">
-            <CardTitle className="text-2xl font-bold bg-gradient-to-r from-gray-600 to-gray-800 bg-clip-text text-transparent">
+            <CardTitle className="text-display-sm bg-gradient-to-r from-gray-600 to-gray-800 bg-clip-text text-transparent">
               Welcome back
             </CardTitle>
-            <CardDescription className="text-slate-600 dark:text-slate-400">
+            <CardDescription className="text-body-md text-slate-600 dark:text-slate-400">
               Sign in to your account to continue
             </CardDescription>
           </CardHeader>
@@ -75,7 +75,7 @@ export default function LoginPage() {
             <form className="space-y-6" onSubmit={onSubmit}>
               <div className="space-y-4">
                 <div className="space-y-2">
-                  <label className="text-sm font-medium text-slate-700 dark:text-slate-300">
+                  <label className="text-label-lg text-slate-700 dark:text-slate-300">
                     Email address
                   </label>
                   <div className="relative">
@@ -93,7 +93,7 @@ export default function LoginPage() {
                 </div>
                 
                 <div className="space-y-2">
-                  <label className="text-sm font-medium text-slate-700 dark:text-slate-300">
+                  <label className="text-label-lg text-slate-700 dark:text-slate-300">
                     Password
                   </label>
                   <div className="relative">
@@ -121,12 +121,12 @@ export default function LoginPage() {
 
               {error && (
                 <div className="p-3 rounded-md bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800">
-                  <p className="text-sm text-red-600 dark:text-red-400">{error}</p>
+                  <p className="text-body-sm text-red-600 dark:text-red-400">{error}</p>
                 </div>
               )}
 
               <Button 
-                className="w-full h-11 bg-gradient-to-r from-gray-600 to-gray-800 hover:from-gray-700 hover:to-gray-900 text-white font-medium transition-all duration-200 shadow-lg hover:shadow-xl" 
+                className="w-full h-11 bg-gradient-to-r from-gray-600 to-gray-800 hover:from-gray-700 hover:to-gray-900 text-white text-button-md transition-all duration-200 shadow-lg hover:shadow-xl" 
                 type="submit" 
                 disabled={isSubmitting}
               >
@@ -145,11 +145,11 @@ export default function LoginPage() {
             </form>
 
             <div className="mt-6 text-center">
-              <p className="text-sm text-slate-600 dark:text-slate-400">
+              <p className="text-body-sm text-slate-600 dark:text-slate-400">
                 Don&apos;t have an account?{" "}
                 <Link 
                   href="/auth/signup" 
-                  className="font-medium text-gray-600 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-300 transition-colors"
+                  className="text-link text-gray-600 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-300 transition-colors"
                 >
                   Sign up
                 </Link>

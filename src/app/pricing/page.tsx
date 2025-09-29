@@ -59,11 +59,11 @@ export default function PricingPage() {
       <main className="container mx-auto flex-1 p-6">
         <section className="mx-auto max-w-5xl">
           <div className="text-center mb-8">
-            <h1 className="text-3xl font-bold">Choose a plan</h1>
-            <p className="text-muted-foreground mt-1">Upgrade to unlock more features and usage.</p>
+            <h1 className="text-display-md">Choose a plan</h1>
+            <p className="text-body-lg text-muted-foreground mt-1">Upgrade to unlock more features and usage.</p>
           </div>
           {error && (
-            <div className="mb-4 text-sm text-red-600">{error}</div>
+            <div className="mb-4 text-body-sm text-red-600">{error}</div>
           )}
           {loading ? (
             <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
@@ -104,7 +104,7 @@ export default function PricingPage() {
                     </CardDescription>
                   </CardHeader>
                   <CardContent>
-                    <ul className="space-y-2 text-sm">
+                    <ul className="space-y-2 text-body-sm">
                       <li className="text-muted-foreground">• {p.description || "Great features"}</li>
                       <li className="text-muted-foreground">• Daily messages: {p.daily_message_limit}</li>
                       <li className="text-muted-foreground">• Max tokens: {p.max_tokens}</li>

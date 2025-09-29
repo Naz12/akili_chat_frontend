@@ -85,7 +85,7 @@ export function Sidebar({
         {/* Section 1: Header with toggle */}
         <div className="-mx-4 -mt-4 bg-background/95 px-4 py-3 backdrop-blur md:mx-0 md:mt-0">
           <div className="flex items-center justify-between">
-            <span className="text-lg font-semibold">Akili</span>
+            <span className="text-heading-md">Akili</span>
             <Button variant="ghost" size="icon" onClick={onClose} aria-label="Close sidebar" className="md:hidden">
               <X className="h-4 w-4" />
             </Button>
@@ -106,7 +106,7 @@ export function Sidebar({
 
         {/* Section 3: Chats (scrollable) */}
         <nav className="space-y-1 flex-1 overflow-y-auto pt-3">
-          <p className="mb-2 px-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground">Chats</p>
+          <p className="mb-2 px-2 text-label-sm uppercase text-muted-foreground">Chats</p>
           {loading ? (
             <div className="space-y-1 px-2">
               {Array.from({ length: 6 }).map((_, i) => (
@@ -116,7 +116,7 @@ export function Sidebar({
               ))}
             </div>
           ) : sessions.length === 0 ? (
-            <p className="text-sm text-muted-foreground">No chats yet</p>
+            <p className="text-body-sm text-muted-foreground">No chats yet</p>
           ) : (
             sessions.map((c) => {
               const isActive = c.id === activeId;
@@ -124,7 +124,7 @@ export function Sidebar({
                 <div key={c.id} className="relative">
                   <div
                     className={cn(
-                      "group flex items-center justify-between gap-2 truncate rounded-md px-3 py-2 text-sm transition-all duration-200",
+                      "group flex items-center justify-between gap-2 truncate rounded-md px-3 py-2 text-body-sm transition-all duration-200",
                       "hover:bg-accent hover:text-accent-foreground",
                       isActive && "bg-accent text-accent-foreground shadow-sm border border-border/50"
                     )}
@@ -326,8 +326,8 @@ function ProfileFooter({ userName, userEmail }: { userName?: string | null; user
           <Link href="/profile" className="flex items-center gap-3 min-w-0 flex-1">
             <UserAvatar name={userName} size={28} />
             <div className="min-w-0">
-              <div className="truncate text-sm font-medium">{userName}</div>
-              <div className="truncate text-xs text-muted-foreground">{userEmail}</div>
+              <div className="truncate text-body-sm font-medium">{userName}</div>
+              <div className="truncate text-caption-md text-muted-foreground">{userEmail}</div>
             </div>
           </Link>
           <Button
@@ -352,7 +352,7 @@ function ProfileFooter({ userName, userEmail }: { userName?: string | null; user
               onClick={handleLogout}
               disabled={isLoggingOut}
             >
-              <span>{isLoggingOut ? "Logging out..." : "Logout"}</span>
+              <span className="text-body-sm">{isLoggingOut ? "Logging out..." : "Logout"}</span>
             </button>
           </div>
         )}

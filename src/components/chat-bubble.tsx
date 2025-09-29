@@ -123,10 +123,10 @@ export function ChatBubble({
         {/* Quoted message bubble (only for user messages with quotes) */}
         {isUser && message.quotedMessage && (
           <div className="max-w-[80%] mb-2 relative">
-            <div className="text-xs text-muted-foreground mb-1 mr-2 text-right">
+            <div className="text-caption-md text-muted-foreground mb-1 mr-2 text-right">
               Replying to {message.quotedMessage.role}
             </div>
-            <div className="rounded-lg border border-border/30 bg-muted/40 p-3 text-sm relative">
+            <div className="rounded-lg border border-border/30 bg-muted/40 p-3 text-body-sm relative">
               {/* Arrow pointing to the quoted message */}
               <div className="absolute -bottom-2 right-4 w-0 h-0 border-l-6 border-r-6 border-t-6 border-l-transparent border-r-transparent border-t-muted/40"></div>
               <div className="prose prose-sm prose-zinc dark:prose-invert max-w-none">
@@ -145,7 +145,7 @@ export function ChatBubble({
         {/* Main message bubble */}
         <div
           className={cn(
-            "max-w-[80%] rounded-2xl px-4 py-3 text-sm leading-relaxed shadow-sm transition-all duration-200 hover:shadow-md relative",
+            "max-w-[80%] rounded-2xl px-4 py-3 text-body-sm leading-relaxed shadow-sm transition-all duration-200 hover:shadow-md relative",
             isUser
               ? "bg-white text-black rounded-br-sm border border-gray-200"
               : "bg-card text-foreground rounded-bl-sm border border-border/50",
@@ -176,7 +176,7 @@ export function ChatBubble({
           <button
             type="button"
             onClick={() => onReply(message)}
-            className="text-xs text-muted-foreground hover:underline opacity-0 group-hover:opacity-100 transition-opacity"
+            className="text-caption-md text-muted-foreground hover:underline opacity-0 group-hover:opacity-100 transition-opacity"
           >
             Reply
           </button>
