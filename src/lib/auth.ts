@@ -87,6 +87,14 @@ export async function resetPasswordWithCode(payload: {
   return apiFetch<{ message: string }, typeof payload>("/reset-password-code", { method: "POST", body: payload, auth: false });
 }
 
+export async function changePassword(payload: {
+  current_password: string;
+  password: string;
+  password_confirmation: string;
+}): Promise<{ message: string }> {
+  return apiFetch<{ message: string }, typeof payload>("/change-password", { method: "POST", body: payload });
+}
+
 export { getStoredUser } from "./api-client";
 
 

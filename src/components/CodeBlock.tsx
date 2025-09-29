@@ -26,10 +26,10 @@ export function CodeBlock({
   };
 
   return (
-    // Use <pre> as the root so it's a proper block element in Markdown
-    <pre
+    // Use <div> with pre-like styling to avoid nesting issues
+    <div
       data-codeblock
-      className="relative rounded-lg bg-zinc-950/90 text-zinc-100 font-mono text-sm overflow-auto"
+      className="relative rounded-lg bg-zinc-950/90 text-zinc-100 font-mono text-sm overflow-auto whitespace-pre block"
       style={{ maxHeight }}
     >
       {/* two "columns" using spans; no <div> inside <code> */}
@@ -57,7 +57,7 @@ export function CodeBlock({
         </span>
       </code>
 
-      {/* Copy button INSIDE <pre> so we don't need an outer <div> */}
+      {/* Copy button INSIDE <div> so we don't need an outer <div> */}
       <button
         onClick={handleCopy}
         className="absolute top-2 right-2 inline-flex items-center gap-1 rounded-md bg-zinc-800/80 px-2 py-1 text-xs text-zinc-200 hover:bg-zinc-700"
@@ -67,6 +67,6 @@ export function CodeBlock({
         {copied ? <Check className="h-4 w-4" /> : <Copy className="h-4 w-4" />}
         {copied ? "Copied" : "Copy"}
       </button>
-    </pre>
+    </div>
   );
 }

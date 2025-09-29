@@ -1,280 +1,258 @@
 "use client";
 
 import * as React from "react";
-import { useRouter, useSearchParams } from "next/navigation";
-
+ 
 import { ChatBubble, type ChatMessage } from "@/components/chat-bubble";
+import { Skeleton } from "@/components/ui/skeleton";
 import { ChatInput } from "@/components/chat-input";
 import { ScrollArea } from "@/components/ui/scroll-area";
-import { Skeleton } from "@/components/ui/skeleton";
-
-import {
-  sendChatMessage,
-  listChatSessions,
-  getSessionMessages,
-} from "@/lib/chat";
+ 
+import { sendChatMessage, listChatSessions, getSessionMessages } from "@/lib/chat";
+import { useSearchParams } from "next/navigation";
+import { useRouter } from "next/navigation";
 import { useChatSessions } from "@/components/chat-sessions-provider";
+import { getStoredUser } from "@/lib/auth";
 
-// --- Types ---
-type Chat = {
-  id: string;
-  title: string;
-  messages: ChatMessage[];
-  sessionId?: string;
-};
+type Chat = { id: string; title: string; messages: ChatMessage[]; sessionId?: string };
 
-// --- Hooks ---
 function useAssistant() {
   const [isThinking, setIsThinking] = React.useState(false);
-
-  const send = async (
-    text: string,
-    sessionId?: string
-  ): Promise<{ content: string; sessionId?: string }> => {
+  const send = async (text: string, sessionId?: string): Promise<{ content: string; sessionId?: string }> => {
     setIsThinking(true);
     try {
-      const res = await sendChatMessage({
-        message: text,
-        session_id: sessionId,
-      });
+      const res = await sendChatMessage({ message: text, session_id: sessionId });
       return { content: res.message.content, sessionId: res.session_id };
     } finally {
       setIsThinking(false);
     }
   };
-
   return { isThinking, send };
 }
 
-// --- Helpers ---
 function deriveTitleFromReply(text: string): string {
   const withoutCode = text.replace(/```[\s\S]*?```/g, "");
-  const firstLine =
-    withoutCode.split(/\r?\n/).find((l) => l.trim().length > 0) || "";
+  const firstLine = withoutCode.split(/\r?\n/).find((l) => l.trim().length > 0) || "";
   const sentence = firstLine.split(/(?<=[.!?])\s+/)[0] || firstLine;
   const cleaned = sentence.replace(/[#*_>`~]/g, "").trim();
   const title = cleaned || "Chat";
   return title.length > 60 ? `${title.slice(0, 57)}...` : title;
 }
 
-function useTwoLinePreview() {
-  return React.useCallback((content: string): string => {
-    const normalized = content.replace(/```[\s\S]*?```/g, "");
-    const lines = normalized.split(/\r?\n/);
-    const firstTwo = lines.slice(0, 2).join("\n");
-    const needsEllipsis =
-      lines.length > 2 || normalized.length > firstTwo.length;
-    return needsEllipsis ? `${firstTwo}\n ...` : firstTwo;
-  }, []);
+function parseQuotedMessage(content: string): { content: string; quotedMessage?: { id: string; content: string; role: "user" | "assistant" } } {
+  // Check if this is a quoted message format: """[ref:ID]\n...content...\n"""\n\nreply
+  const quotedMatch = content.match(/^"""\[ref:([^\]]+)\]\n([\s\S]*?)\n"""\n\n(.+)$/);
+  
+  if (quotedMatch) {
+    const [, refId, quotedContent, replyContent] = quotedMatch;
+    return {
+      content: replyContent,
+      quotedMessage: {
+        id: refId,
+        content: quotedContent,
+        role: "assistant" as const // Assuming we're replying to assistant messages
+      }
+    };
+  }
+  
+  // Return as regular message if no quoted format detected
+  return { content };
 }
 
-// --- Component ---
 export default function ChatClient() {
   const searchParams = useSearchParams();
   const router = useRouter();
-
   const [chats, setChats] = React.useState<Chat[]>([]);
   const [activeId, setActiveId] = React.useState<string | null>(null);
-  const [replyTo, setReplyTo] = React.useState<ChatMessage | null>(null);
-  const [mounted, setMounted] = React.useState(false);
-
   const { isThinking, send } = useAssistant();
   const { upsertSession } = useChatSessions();
-  const toTwoLinePreview = useTwoLinePreview();
+  const [replyTo, setReplyTo] = React.useState<ChatMessage | null>(null);
+  const [user, setUser] = React.useState<ReturnType<typeof getStoredUser>>(null);
+  const chatInputRef = React.useRef<{ focus: () => void }>(null);
+  const toTwoLinePreview = React.useCallback((content: string): string => {
+    const normalized = content.replace(/```[\s\S]*?```/g, "");
+    const lines = normalized.split(/\r?\n/);
+    const firstTwo = lines.slice(0, 2).join("\n");
+    const needsEllipsis = lines.length > 2 || normalized.length > firstTwo.length;
+    return needsEllipsis ? `${firstTwo}\n ...` : firstTwo;
+  }, []);
+
 
   const active = chats.find((c) => c.id === activeId);
-  const messagesEndRef = React.useRef<HTMLDivElement | null>(null);
-  const didMountRef = React.useRef(false);
 
-  // --- Send message ---
+  // Get user information
+  React.useEffect(() => {
+    setUser(getStoredUser());
+  }, []);
+
+  // Focus input when reply is set
+  React.useEffect(() => {
+    if (replyTo) {
+      // Small delay to ensure the reply UI is rendered
+      setTimeout(() => {
+        chatInputRef.current?.focus();
+      }, 100);
+    }
+  }, [replyTo]);
+
+  // new chat is created from sidebar/app shell
+
   const onSend = async (value: string) => {
-    if (!activeId) return;
-
-    // UI prefix
-    const displayPrefix =
-      replyTo && replyTo.role === "assistant"
-        ? `"""[ref:${replyTo.id}]\n${toTwoLinePreview(
-            replyTo.content
-          )}\n"""\n\n`
-        : "";
-    const userVisibleContent = `${displayPrefix}${value}`;
-    const userMsg: ChatMessage = {
-      id: crypto.randomUUID(),
-      role: "user",
-      content: userVisibleContent,
-    };
-
-    setChats((prev) =>
-      prev.map((c) =>
-        c.id === activeId ? { ...c, messages: [...c.messages, userMsg] } : c
-      )
-    );
-
+    // Create user message with quoted content if replying
+    const userMsg: ChatMessage = replyTo && replyTo.role === "assistant"
+      ? {
+          id: crypto.randomUUID(),
+          role: "user",
+          content: value,
+          quotedMessage: {
+            id: replyTo.id,
+            content: replyTo.content,
+            role: replyTo.role
+          }
+        }
+      : { id: crypto.randomUUID(), role: "user", content: value };
+    
+    setChats((prev) => prev.map((c) => (c.id === activeId ? { ...c, messages: [...c.messages, userMsg] } : c)));
     const current = chats.find((c) => c.id === activeId);
     const prevSessionId = current?.sessionId;
-
     try {
-      const quoted =
-        replyTo && replyTo.role === "assistant"
-          ? `"""[ref:${replyTo.id}]\n${replyTo.content}\n"""\n\n${value}`
-          : value;
-
+      // Send the full quoted content to the API for context
+      const quoted = replyTo && replyTo.role === "assistant"
+        ? `"""[ref:${replyTo.id}]\n${replyTo.content}\n"""\n\n${value}`
+        : value;
       const result = await send(quoted, prevSessionId);
-
-      const aiMsg: ChatMessage = {
-        id: crypto.randomUUID(),
-        role: "assistant",
-        content: result.content,
-      };
-
-      const maybeTitle =
-        !prevSessionId && result.sessionId
-          ? deriveTitleFromReply(result.content)
-          : undefined;
-
-      setChats((prev) =>
-        prev.map((c) => {
-          if (c.id !== activeId) return c;
-          const newSessionId = result.sessionId ?? c.sessionId;
-          const updated: Chat = {
-            ...c,
-            sessionId: newSessionId,
-            title: maybeTitle ?? c.title,
-            messages: [...c.messages, aiMsg],
-          };
-          if (!prevSessionId && result.sessionId) {
-            updated.id = result.sessionId;
-          }
-          return updated;
-        })
-      );
-
+      const aiMsg: ChatMessage = { id: crypto.randomUUID(), role: "assistant", content: result.content };
+      const maybeTitle = !prevSessionId && result.sessionId ? deriveTitleFromReply(result.content) : undefined;
+      setChats((prev) => prev.map((c) => {
+        if (c.id !== activeId) return c;
+        const newSessionId = result.sessionId ?? c.sessionId;
+        const updated: Chat = {
+          ...c,
+          sessionId: newSessionId,
+          title: maybeTitle ? maybeTitle : c.title,
+          messages: [...c.messages, aiMsg],
+        };
+        if (!prevSessionId && result.sessionId) {
+          updated.id = result.sessionId;
+        }
+        return updated;
+      }));
       setReplyTo(null);
-
       if (!prevSessionId && result.sessionId) {
         setActiveId(result.sessionId);
-        try {
-          router.replace(`/chat?c=${result.sessionId}`);
-        } catch {}
+        try { router.replace(`/chat?c=${result.sessionId}`); } catch {}
         const title = deriveTitleFromReply(result.content);
         upsertSession({ id: result.sessionId, title });
       }
     } catch (err: unknown) {
-      const message =
-        err instanceof Error ? err.message : "Failed to get response.";
-      const aiMsg: ChatMessage = {
-        id: crypto.randomUUID(),
-        role: "assistant",
-        content: message,
-      };
-      setChats((prev) =>
-        prev.map((c) =>
-          c.id === activeId ? { ...c, messages: [...c.messages, aiMsg] } : c
-        )
-      );
+      const message = err instanceof Error ? err.message : "Failed to get response.";
+      const aiMsg: ChatMessage = { id: crypto.randomUUID(), role: "assistant", content: message };
+      setChats((prev) => prev.map((c) => (c.id === activeId ? { ...c, messages: [...c.messages, aiMsg] } : c)));
     }
   };
 
-  // --- Initial load ---
   React.useEffect(() => {
     let isMounted = true;
     (async () => {
       try {
         const sessions = await listChatSessions({ with_messages: true });
         if (!isMounted) return;
-
         const mapped: Chat[] = sessions.map((s) => ({
           id: s.id,
           title: s.title || "Untitled",
           sessionId: s.id,
-          messages: (s.messages || []).map((m) => ({
-            id: String(m.id),
-            role: m.role as ChatMessage["role"],
-            content: m.content,
-          })),
+          messages: (s.messages || []).map((m) => {
+            const parsed = parseQuotedMessage(m.content);
+            return { 
+              id: String(m.id), 
+              role: m.role as ChatMessage["role"], 
+              content: parsed.content,
+              quotedMessage: parsed.quotedMessage
+            };
+          }),
         }));
-
         if (mapped.length > 0) {
           setChats(mapped);
         } else {
-          const id =
-            crypto.randomUUID?.() ?? Math.random().toString(36).slice(2);
+          // No sessions yet: create a fresh local chat so UI is visible
+          const id = (typeof crypto !== "undefined" && crypto.randomUUID) ? crypto.randomUUID() : Math.random().toString(36).slice(2);
           const fresh: Chat = { id, title: "New Chat", messages: [] };
           setChats([fresh]);
           setActiveId(id);
         }
-
-        const idParam = searchParams.get("c");
-        if (
-          idParam &&
-          (mapped.length ? mapped.some((c) => c.id === idParam) : idParam)
-        ) {
+        const params = new URLSearchParams(window.location.search);
+        const idParam = params.get("c");
+        if (idParam && (mapped.length ? mapped.some((c) => c.id === idParam) : idParam)) {
           setActiveId(idParam);
         } else if (mapped.length > 0) {
           setActiveId(mapped[0]?.id ?? null);
         }
       } catch {
-        const id = crypto.randomUUID?.() ?? Math.random().toString(36).slice(2);
+        // ignore; user may have no sessions
+        const id = (typeof crypto !== "undefined" && crypto.randomUUID) ? crypto.randomUUID() : Math.random().toString(36).slice(2);
         const fresh: Chat = { id, title: "New Chat", messages: [] };
         setChats([fresh]);
         setActiveId(id);
       }
     })();
-    return () => {
-      isMounted = false;
-    };
+    return () => { isMounted = false; };
   }, []);
 
-  // --- Reload messages when session changes ---
+  // Load messages when session id in URL changes
   React.useEffect(() => {
     const id = searchParams.get("c");
     if (!id) return;
     setActiveId(id);
-
     let cancelled = false;
     (async () => {
       try {
         const msgs = await getSessionMessages(id);
         if (cancelled) return;
-        const mapped = msgs.map((m) => ({
-          id: String(m.id),
-          role: m.role as ChatMessage["role"],
-          content: m.content,
-        }));
+        const mapped = msgs.map((m) => {
+          const parsed = parseQuotedMessage(m.content);
+          return { 
+            id: String(m.id), 
+            role: m.role as ChatMessage["role"], 
+            content: parsed.content,
+            quotedMessage: parsed.quotedMessage
+          };
+        });
         setChats((prev) => {
           const exists = prev.find((c) => c.id === id);
           if (exists) {
-            return prev.map((c) =>
-              c.id === id ? { ...c, sessionId: id, messages: mapped } : c
-            );
+            return prev.map((c) => (c.id === id ? { ...c, sessionId: id, messages: mapped } : c));
           }
-          return [
-            { id, title: "Chat", sessionId: id, messages: mapped },
-            ...prev,
-          ];
+          return [{ id, title: "Chat", sessionId: id, messages: mapped }, ...prev];
         });
       } catch {
-        // ignore
+        // If 404 or error, create a new chat for this ID
+        if (cancelled) return;
+        const newChat: Chat = { id, title: "New Chat", messages: [] };
+        setChats((prev) => {
+          const exists = prev.find((c) => c.id === id);
+          if (exists) return prev;
+          return [newChat, ...prev];
+        });
       }
     })();
-
-    return () => {
-      cancelled = true;
-    };
+    return () => { cancelled = true; };
   }, [searchParams]);
 
-  // --- Auto scroll on new message ---
+  const messagesEndRef = React.useRef<HTMLDivElement | null>(null);
+  const didMountRef = React.useRef(false);
+  const [mounted, setMounted] = React.useState(false);
+  const activeMessagesLength = active ? active.messages.length : 0;
   React.useEffect(() => {
     if (!didMountRef.current) {
       didMountRef.current = true;
       return;
     }
     messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
-  }, [active?.messages.length, isThinking]);
+  }, [activeMessagesLength, isThinking]);
 
-  React.useEffect(() => setMounted(true), []);
+  React.useEffect(() => {
+    setMounted(true);
+  }, []);
 
-  // --- Skeleton state ---
   if (!mounted || !activeId || !active) {
     return (
       <div className="container mx-auto grid min-h-0 flex-1 grid-rows-[1fr_auto] gap-2 p-4">
@@ -298,48 +276,82 @@ export default function ChatClient() {
     );
   }
 
-  // --- Main chat UI ---
+  // Welcome message component
+  const WelcomeMessage = () => {
+    if (!user?.name) return null;
+    
+    return (
+      <div className="flex justify-center items-center h-full min-h-[400px] animate-in fade-in-50 duration-500">
+        <div className="text-center max-w-md">
+          <div className="text-3xl font-bold bg-gradient-to-r from-primary to-primary/70 bg-clip-text text-transparent mb-3">
+            Hey there, {user.name}! 👋
+          </div>
+          <div className="text-lg text-muted-foreground mb-6">
+            What can I do for you today?
+          </div>
+          <div className="grid grid-cols-1 gap-3 text-sm">
+            <div className="p-3 rounded-lg border border-border/50 bg-card/50 hover:bg-card/80 transition-colors cursor-pointer">
+              <div className="font-medium">💡 Ask me anything</div>
+              <div className="text-muted-foreground">Get help with coding, writing, or problem-solving</div>
+            </div>
+            <div className="p-3 rounded-lg border border-border/50 bg-card/50 hover:bg-card/80 transition-colors cursor-pointer">
+              <div className="font-medium">🔍 Research & Analysis</div>
+              <div className="text-muted-foreground">I can help you research topics and analyze information</div>
+            </div>
+            <div className="p-3 rounded-lg border border-border/50 bg-card/50 hover:bg-card/80 transition-colors cursor-pointer">
+              <div className="font-medium">✍️ Creative Writing</div>
+              <div className="text-muted-foreground">Need help with content creation or editing?</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    );
+  };
+
   return (
     <div className="container mx-auto grid min-h-0 flex-1 grid-rows-[1fr_auto] gap-2 p-4">
-      <ScrollArea className="min-h-0 h-full rounded-md p-3">
-        <div className="mx-auto flex max-w-3xl flex-col gap-3">
-          {active.messages.map((m) => (
-            <ChatBubble
-              key={m.id}
-              message={m}
-              onReply={(msg) => setReplyTo(msg)}
-            />
-          ))}
-          {isThinking && (
-            <div className="flex flex-col gap-2">
-              <Skeleton className="h-5 w-24" />
-              <Skeleton className="h-14 w-5/6" />
+          <ScrollArea className="min-h-0 h-full rounded-md p-3">
+            <div className="mx-auto flex max-w-3xl flex-col gap-3">
+              {active && active.messages.length === 0 ? (
+                <WelcomeMessage />
+              ) : (
+                <>
+                  {(active?.messages ?? []).map((m) => (
+                    <ChatBubble key={m.id} message={m} onReply={(msg) => setReplyTo(msg)} />
+                  ))}
+                  {isThinking && (
+                    <div className="flex justify-start animate-in slide-in-from-bottom-2 duration-300">
+                      <div className="flex items-center gap-3 rounded-2xl bg-card border border-border/50 px-4 py-3 text-sm shadow-sm">
+                        <div className="flex gap-1">
+                          <div className="h-2 w-2 animate-bounce rounded-full bg-primary/60 [animation-delay:-0.3s]"></div>
+                          <div className="h-2 w-2 animate-bounce rounded-full bg-primary/60 [animation-delay:-0.15s]"></div>
+                          <div className="h-2 w-2 animate-bounce rounded-full bg-primary/60"></div>
+                        </div>
+                        <span className="text-muted-foreground font-medium">Akili is thinking...</span>
+                      </div>
+                    </div>
+                  )}
+                </>
+              )}
+              <div ref={messagesEndRef} />
             </div>
-          )}
-          <div ref={messagesEndRef} />
-        </div>
-      </ScrollArea>
+          </ScrollArea>
 
-      <div className="sticky bottom-0 mx-auto w-full max-w-3xl bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60">
-        <ChatInput
-          onSend={onSend}
-          disabled={isThinking || !active}
-          placeholder={
-            active.messages.length === 0
-              ? "What's on your mind today?"
-              : undefined
-          }
-          replyTo={
-            replyTo?.role === "assistant"
-              ? { id: replyTo.id, preview: toTwoLinePreview(replyTo.content) }
-              : undefined
-          }
-          onCancelReply={() => setReplyTo(null)}
-        />
-        <p className="mt-2 text-center text-xs text-muted-foreground">
-          Press Enter to send, Shift+Enter for newline
-        </p>
-      </div>
+          <div className="sticky bottom-0 mx-auto w-full max-w-3xl bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60">
+            <ChatInput
+              ref={chatInputRef}
+              onSend={onSend}
+              disabled={isThinking || !active}
+              placeholder={active && active.messages.length === 0 ? "What's on your mind today?" : undefined}
+              replyTo={replyTo?.role === "assistant" ? { id: replyTo.id, preview: toTwoLinePreview(replyTo.content) } : undefined}
+              onCancelReply={() => setReplyTo(null)}
+            />
+            <p className="mt-2 text-center text-xs text-muted-foreground">
+              Press Enter to send, Shift+Enter for newline
+            </p>
+          </div>
     </div>
   );
 }
+
+

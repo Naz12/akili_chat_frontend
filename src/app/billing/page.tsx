@@ -5,7 +5,6 @@ import { useRouter } from "next/navigation";
 import { getSubscription, openBillingPortal, type Subscription } from "@/lib/billing";
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { Navbar } from "@/components/navbar";
 import { Skeleton } from "@/components/ui/skeleton";
 import { getStoredUser } from "@/lib/auth";
 
@@ -56,9 +55,7 @@ export default function BillingPage() {
   };
 
   return (
-    <div className="min-h-dvh flex flex-col">
-      <Navbar />
-      <main className="container mx-auto flex-1 p-6">
+    <main className="container mx-auto flex-1 p-6">
         <section className="mx-auto max-w-3xl">
           <div className="mb-6">
             <h1 className="text-3xl font-bold">Billing</h1>
@@ -122,8 +119,7 @@ export default function BillingPage() {
             </Card>
           )}
         </section>
-      </main>
-    </div>
+    </main>
   );
 }
 
