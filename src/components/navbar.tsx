@@ -12,21 +12,16 @@ export function Navbar({ onToggleSidebar, sidebarOpen }: { onToggleSidebar?: () 
   const { isLoggedIn, isLoading } = useAuth();
   const brandHref = isLoggedIn ? "/chat" : "/";
   return (
-    <header className="sticky top-0 z-40 w-full nav-polished">
-      <div className="container mx-auto flex h-14 items-center gap-2 px-4">
+    <header className="sticky top-0 z-40 w-full nav-polished safe-area-inset-top">
+      <div className="container-mobile mx-auto flex mobile-header-height items-center mobile-gap">
         <div className="flex items-center gap-2">
-          {/* Mobile: open/close sidebar drawer - only show when logged in */}
+          {/* Sidebar toggle button - responsive design */}
           {isLoggedIn && (
-            <Button variant="ghost" size="icon" onClick={onToggleSidebar} className="md:hidden interactive-button radius-lg">
-              <Menu className="h-5 w-5" />
+            <Button variant="ghost" size="icon" onClick={onToggleSidebar} className="interactive-button radius-lg touch-target mobile-focus">
+              {/* Show Menu icon on mobile, PanelLeftClose on desktop */}
+              <Menu className="h-5 w-5 md:hidden" />
+              <PanelLeftClose className="h-5 w-5 hidden md:block" />
               <span className="sr-only">Toggle sidebar</span>
-            </Button>
-          )}
-          {/* Desktop: collapse/expand sidebar - only show when logged in */}
-          {isLoggedIn && (
-            <Button variant="ghost" size="icon" onClick={onToggleSidebar} className="hidden md:inline-flex interactive-button radius-lg">
-              <PanelLeftClose className="h-5 w-5" />
-              <span className="sr-only">Collapse sidebar</span>
             </Button>
           )}
           <Link href={brandHref} className="flex items-center gap-2">
@@ -59,10 +54,10 @@ export function Navbar({ onToggleSidebar, sidebarOpen }: { onToggleSidebar?: () 
           {isLoading ? null : (
             !isLoggedIn ? (
               <>
-                <Button variant="ghost" asChild className="bg-primary-subtle button-polished focus-ring">
+                <Button variant="ghost" asChild className="bg-primary-subtle button-polished focus-ring touch-target mobile-focus">
                   <Link href="/auth/login">Log in</Link>
                 </Button>
-                <Button asChild className="bg-gradient-primary text-white elevation-sm interactive-button focus-ring">
+                <Button asChild className="bg-gradient-primary text-white elevation-sm interactive-button focus-ring touch-target mobile-focus">
                   <Link href="/auth/signup">Sign up</Link>
                 </Button>
               </>

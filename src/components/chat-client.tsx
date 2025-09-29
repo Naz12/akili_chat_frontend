@@ -12,6 +12,7 @@ import { useSearchParams } from "next/navigation";
 import { useRouter } from "next/navigation";
 import { useChatSessions } from "@/components/chat-sessions-provider";
 import { getStoredUser } from "@/lib/auth";
+import { usePullToRefresh } from "@/hooks/use-pull-to-refresh";
 
 type Chat = { id: string; title: string; messages: ChatMessage[]; sessionId?: string };
 
@@ -68,6 +69,16 @@ export default function ChatClient() {
   const [replyTo, setReplyTo] = React.useState<ChatMessage | null>(null);
   const [user, setUser] = React.useState<ReturnType<typeof getStoredUser>>(null);
   const chatInputRef = React.useRef<{ focus: () => void }>(null);
+  
+  // Pull to refresh functionality
+  const { elementRef: pullToRefreshRef } = usePullToRefresh({
+    onRefresh: async () => {
+      // Refresh chat sessions
+      await new Promise(resolve => setTimeout(resolve, 1000)); // Simulate refresh delay
+      // You can add actual refresh logic here if needed
+    },
+    enabled: true,
+  });
   const toTwoLinePreview = React.useCallback((content: string): string => {
     const normalized = content.replace(/```[\s\S]*?```/g, "");
     const lines = normalized.split(/\r?\n/);
@@ -255,9 +266,9 @@ export default function ChatClient() {
 
   if (!mounted || !activeId || !active) {
     return (
-      <div className="container mx-auto grid min-h-0 flex-1 grid-rows-[1fr_auto] gap-2 p-4">
-        <div className="min-h-0 h-full rounded-md p-3">
-          <div className="mx-auto flex max-w-3xl flex-col gap-3">
+      <div className="w-full mx-auto grid min-h-0 flex-1 grid-rows-[1fr_auto] gap-2 sm:gap-4">
+        <div className="min-h-0 h-full radius-md p-2 sm:p-4">
+          <div className="mx-auto flex max-w-4xl flex-col gap-3 sm:gap-4">
             {Array.from({ length: 6 }).map((_, i) => (
               <div key={i} className="flex flex-col gap-2">
                 <Skeleton className="h-5 w-32" />
@@ -266,8 +277,8 @@ export default function ChatClient() {
             ))}
           </div>
         </div>
-        <div className="sticky bottom-0 mx-auto w-full max-w-3xl bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60 p-3">
-          <Skeleton className="h-11 w-full" />
+        <div className="sticky bottom-0 mx-auto w-full max-w-4xl bg-background/95 backdrop-blur-md safe-area-inset-bottom p-3 sm:p-4">
+          <Skeleton className="h-12 sm:h-11 w-full" />
           <div className="mt-2 text-center">
             <Skeleton className="h-4 w-48 mx-auto" />
           </div>
@@ -283,24 +294,24 @@ export default function ChatClient() {
     return (
       <div className="flex justify-center items-center h-full min-h-[400px] animate-fade-in">
         <div className="text-center max-w-md">
-          <div className="text-display-md bg-gradient-to-r from-primary-600 to-accent-600 bg-clip-text text-transparent mb-3">
+          <div className="text-responsive-2xl bg-gradient-to-r from-primary-600 to-accent-600 bg-clip-text text-transparent mb-3">
             Hey there, {user.name}! 👋
           </div>
-          <div className="text-body-lg text-muted-foreground mb-6">
+          <div className="text-responsive-lg text-muted-foreground mb-6">
             What can I do for you today?
           </div>
-          <div className="grid grid-cols-1 gap-3 text-body-sm">
-            <div className="p-3 radius-lg border border-border/50 bg-card/50 interactive-scale elevation-xs animate-fade-in">
-              <div className="text-label-lg">💡 Ask me anything</div>
-              <div className="text-body-sm text-muted-foreground">Get help with coding, writing, or problem-solving</div>
+          <div className="grid grid-cols-1 gap-3 text-responsive-sm">
+            <div className="p-4 sm:p-3 radius-lg border border-border/50 bg-card/50 interactive-scale elevation-xs animate-fade-in touch-target">
+              <div className="text-responsive-base font-medium">💡 Ask me anything</div>
+              <div className="text-responsive-sm text-muted-foreground mt-1">Get help with coding, writing, or problem-solving</div>
             </div>
-            <div className="p-3 radius-lg border border-border/50 bg-card/50 interactive-scale elevation-xs animate-fade-in">
-              <div className="text-label-lg">🔍 Research & Analysis</div>
-              <div className="text-body-sm text-muted-foreground">I can help you research topics and analyze information</div>
+            <div className="p-4 sm:p-3 radius-lg border border-border/50 bg-card/50 interactive-scale elevation-xs animate-fade-in touch-target">
+              <div className="text-responsive-base font-medium">🔍 Research & Analysis</div>
+              <div className="text-responsive-sm text-muted-foreground mt-1">I can help you research topics and analyze information</div>
             </div>
-            <div className="p-3 radius-lg border border-border/50 bg-card/50 interactive-scale elevation-xs animate-fade-in">
-              <div className="text-label-lg">✍️ Creative Writing</div>
-              <div className="text-body-sm text-muted-foreground">Need help with content creation or editing?</div>
+            <div className="p-4 sm:p-3 radius-lg border border-border/50 bg-card/50 interactive-scale elevation-xs animate-fade-in touch-target">
+              <div className="text-responsive-base font-medium">✍️ Creative Writing</div>
+              <div className="text-responsive-sm text-muted-foreground mt-1">Need help with content creation or editing?</div>
             </div>
           </div>
         </div>
@@ -309,9 +320,9 @@ export default function ChatClient() {
   };
 
   return (
-    <div className="container mx-auto grid min-h-0 flex-1 grid-rows-[1fr_auto] gap-2 p-4">
-          <ScrollArea className="min-h-0 h-full rounded-md p-3">
-            <div className="mx-auto flex max-w-3xl flex-col gap-3">
+    <div className="w-full mx-auto grid min-h-0 flex-1 grid-rows-[1fr_auto] gap-2 sm:gap-4">
+          <ScrollArea ref={pullToRefreshRef} className="min-h-0 h-full radius-md pull-to-refresh ios-scroll-fix overflow-hidden">
+            <div className="mx-auto flex max-w-4xl flex-col gap-3 sm:gap-4">
               {active && active.messages.length === 0 ? (
                 <WelcomeMessage />
               ) : (
@@ -337,7 +348,7 @@ export default function ChatClient() {
             </div>
           </ScrollArea>
 
-          <div className="sticky bottom-0 mx-auto w-full max-w-3xl bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60">
+          <div className="sticky bottom-0 mx-auto w-full max-w-4xl bg-background/95 backdrop-blur-md safe-area-inset-bottom p-3 sm:p-4">
             <ChatInput
               ref={chatInputRef}
               onSend={onSend}

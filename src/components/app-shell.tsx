@@ -6,6 +6,7 @@ import { Sidebar } from "@/components/sidebar";
 import { Navbar } from "@/components/navbar";
 import { ChatSessionsProvider } from "@/components/chat-sessions-provider";
 import { useAuth } from "@/components/auth-provider";
+import { useSwipeElement } from "@/hooks/use-swipe";
 
 export function AppShell({ children }: { children: React.ReactNode }) {
   const router = useRouter();
@@ -13,6 +14,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const { isLoggedIn, isLoading } = useAuth();
   const [hasAutoOpened, setHasAutoOpened] = React.useState(false);
   const [mounted, setMounted] = React.useState(false);
+  const containerRef = React.useRef<HTMLDivElement>(null);
 
   // Ensure component is mounted before showing conditional content
   React.useEffect(() => {
@@ -34,6 +36,21 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     setSidebarOpen(false);
   };
 
+  // Swipe gesture support for mobile sidebar
+  useSwipeElement(containerRef, {
+    onSwipeRight: () => {
+      if (isLoggedIn && !sidebarOpen) {
+        setSidebarOpen(true);
+      }
+    },
+    onSwipeLeft: () => {
+      if (isLoggedIn && sidebarOpen) {
+        setSidebarOpen(false);
+      }
+    },
+    minSwipeDistance: 60,
+  });
+
   // Always render the same structure during SSR and initial hydration
   if (!mounted || isLoading) {
     return (
@@ -48,7 +65,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
   return (
     <ChatSessionsProvider>
-      <div className="flex h-screen w-full">
+      <div ref={containerRef} className="flex h-screen w-full mobile-full-height">
         {isLoggedIn && (
           <Sidebar open={sidebarOpen} onClose={() => setSidebarOpen(false)} onNewChat={handleNewChat} />
         )}

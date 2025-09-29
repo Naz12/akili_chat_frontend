@@ -40,7 +40,7 @@ export default function LoginPage() {
 
   return (
     <div className="min-h-screen bg-gradient-hero dark:bg-gradient-to-br dark:from-secondary-900 dark:to-secondary-800">
-      <div className="container mx-auto relative flex min-h-screen items-center justify-center p-6">
+      <div className="container-mobile mx-auto relative flex mobile-full-height items-center justify-center mobile-padding safe-area-inset-all">
         <Link href="/" className="absolute left-6 top-6 flex items-center gap-2 font-semibold text-slate-700 dark:text-slate-300 hover:text-slate-900 dark:hover:text-slate-100 transition-colors">
           <Image
             src="/logo 1.jpg"
@@ -87,7 +87,7 @@ export default function LoginPage() {
                       placeholder="you@example.com"
                       required
                       disabled={isSubmitting}
-                      className="pl-10 h-11 input-polished focus-ring"
+                      className="pl-10 touch-target input-polished mobile-focus"
                     />
                   </div>
                 </div>
@@ -105,7 +105,7 @@ export default function LoginPage() {
                       placeholder="••••••••"
                       required
                       disabled={isSubmitting}
-                      className="pl-10 pr-10 h-11 input-polished focus-ring"
+                      className="pl-10 pr-10 touch-target input-polished mobile-focus"
                     />
                     <button
                       type="button"
@@ -126,7 +126,7 @@ export default function LoginPage() {
               )}
 
               <Button 
-                className="w-full h-11 bg-gradient-primary text-white text-button-md elevation-sm interactive-button radius-lg focus-ring" 
+                className="w-full touch-target bg-gradient-primary text-white text-button-md elevation-sm interactive-button radius-lg mobile-focus" 
                 type="submit" 
                 disabled={isSubmitting}
               >

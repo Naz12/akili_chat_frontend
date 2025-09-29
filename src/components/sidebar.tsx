@@ -62,7 +62,7 @@ export function Sidebar({
       {mounted && (
         <div
           className={cn(
-            "fixed inset-0 z-40 bg-black/40 transition-opacity md:hidden",
+            "fixed inset-0 z-40 mobile-sidebar-overlay transition-opacity md:hidden",
             open ? "opacity-100" : "pointer-events-none opacity-0"
           )}
           onClick={onClose}
@@ -72,12 +72,12 @@ export function Sidebar({
       <aside
         className={cn(
           // shared
-          "z-50 flex flex-col overflow-y-auto overflow-x-visible sidebar-polished transition-all duration-200 ease-in-out",
+          "z-50 flex flex-col overflow-y-auto overflow-x-visible sidebar-polished transition-all duration-200 ease-in-out swipeable safe-area-inset-all ios-scroll-fix",
           // mobile: overlay slide in/out
-          "fixed inset-y-0 left-0 w-[85vw] max-w-[95vw] md:hidden",
+          "fixed inset-y-0 left-0 w-[85vw] max-w-[95vw]",
           open ? "translate-x-0" : "-translate-x-full",
-          // desktop: push layout with width transition
-          "hidden md:flex md:relative md:inset-auto md:h-screen",
+          // desktop: push layout with width transition  
+          "md:relative md:inset-auto md:h-screen md:translate-x-0",
           open ? "md:w-72 lg:w-80" : "md:w-0",
           className
         )}
@@ -86,7 +86,7 @@ export function Sidebar({
         <div className="-mx-4 -mt-4 bg-background/95 px-4 py-3 backdrop-blur md:mx-0 md:mt-0">
           <div className="flex items-center justify-between">
             <span className="text-heading-md">Akili</span>
-            <Button variant="ghost" size="icon" onClick={onClose} aria-label="Close sidebar" className="md:hidden">
+            <Button variant="ghost" size="icon" onClick={onClose} aria-label="Close sidebar" className="md:hidden touch-target mobile-focus">
               <X className="h-4 w-4" />
             </Button>
           </div>
@@ -97,7 +97,7 @@ export function Sidebar({
           <div className="flex gap-2">
             <Button
               onClick={onNewChat}
-              className="w-full bg-gradient-primary-soft text-white elevation-sm interactive-button radius-lg focus-ring"
+              className="w-full bg-gradient-primary-soft text-white elevation-sm interactive-button radius-lg focus-ring touch-target mobile-focus"
             >
               New Chat
             </Button>
@@ -124,7 +124,7 @@ export function Sidebar({
                 <div key={c.id} className="relative">
                   <div
                     className={cn(
-                      "group flex items-center justify-between gap-2 truncate radius-lg px-3 py-2 text-body-sm interactive hover:elevation-sm transition-all duration-200",
+                      "group flex items-center justify-between gap-2 truncate radius-lg px-3 py-2 text-body-sm interactive hover:elevation-sm transition-all duration-200 mobile-nav-item mobile-focus",
                       "hover:bg-accent hover:text-accent-foreground",
                       isActive && "bg-accent text-accent-foreground elevation-sm border border-border/50"
                     )}
@@ -191,7 +191,7 @@ export function Sidebar({
                       variant="ghost"
                       size="icon"
                       aria-label="More options"
-                      className="opacity-0 group-hover:opacity-100 transition-opacity interactive-scale radius-sm"
+                      className="opacity-0 group-hover:opacity-100 transition-opacity interactive-scale radius-sm touch-target-sm mobile-focus"
                       onClick={(e) => {
                         e.preventDefault();
                         e.stopPropagation();

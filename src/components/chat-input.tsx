@@ -56,9 +56,9 @@ export const ChatInput = React.forwardRef<
   }, [value]);
 
   return (
-    <div className={cn("flex flex-col gap-2", className)}>
+    <div className={cn("flex flex-col gap-2 mobile-padding", className)}>
       {replyTo && (
-        <div className="flex items-start justify-between radius-lg border bg-muted/40 p-3 text-caption-md elevation-sm animate-slide-in">
+        <div className="flex items-start justify-between radius-lg border bg-muted/40 p-2 sm:p-3 text-responsive-xs elevation-sm animate-slide-in">
           <div className="pr-2">
             <div className="text-label-md text-foreground">
               Replying to assistant
@@ -90,7 +90,7 @@ export const ChatInput = React.forwardRef<
           onChange={(e) => setValue(e.target.value)}
           onKeyDown={onKeyDown}
           placeholder={placeholder ?? "Send a message..."}
-          className="w-full resize-none radius-lg pr-12 px-3 py-2 text-body-sm input-polished focus-ring"
+          className="w-full resize-none radius-lg pr-12 px-3 py-3 sm:py-2 text-responsive-base input-polished mobile-focus keyboard-aware text-base"
           disabled={disabled || isSubmitting}
           rows={1}
         />
@@ -99,7 +99,7 @@ export const ChatInput = React.forwardRef<
           onClick={handleSubmit}
           disabled={disabled || isSubmitting || !value.trim()}
           size="icon"
-          className="absolute right-2 bottom-2 h-8 w-8 radius-full bg-gradient-primary-soft text-white interactive-scale elevation-sm focus-ring disabled:opacity-50 disabled:cursor-not-allowed"
+          className="absolute right-2 bottom-2 touch-target-sm radius-full bg-gradient-primary-soft text-white interactive-scale elevation-sm mobile-focus disabled:opacity-50 disabled:cursor-not-allowed"
         >
           {isSubmitting ? (
             <div className="h-4 w-4 animate-spin rounded-full border-2 border-current border-t-transparent" />

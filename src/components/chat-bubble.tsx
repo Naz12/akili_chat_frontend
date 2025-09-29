@@ -112,21 +112,21 @@ export function ChatBubble({
     <div
       id={`msg-${message.id}`}
       className={cn(
-        "flex w-full items-start gap-3 animate-fadeIn",
+        "flex w-full items-start gap-2 sm:gap-3 animate-fadeIn px-2 sm:px-4 py-2",
         isUser ? "justify-end" : "justify-start"
       )}
     >
-      <div className={cn(
-        "group flex flex-col gap-1",
+        <div className={cn(
+        "group flex flex-col gap-1 w-full",
         isUser ? "items-end" : "items-start"
       )}>
         {/* Quoted message bubble (only for user messages with quotes) */}
         {isUser && message.quotedMessage && (
-          <div className="max-w-[80%] mb-2 relative">
-            <div className="text-caption-md text-muted-foreground mb-1 mr-2 text-right">
+          <div className="max-w-[85%] sm:max-w-[75%] mb-2 relative">
+            <div className="text-responsive-xs text-muted-foreground mb-1 mr-2 text-right">
               Replying to {message.quotedMessage.role}
             </div>
-            <div className="radius-lg border border-border/30 bg-muted/40 p-3 text-body-sm relative elevation-xs">
+            <div className="radius-lg border border-border/30 bg-muted/40 p-2 sm:p-3 text-responsive-sm relative elevation-xs break-words">
               {/* Arrow pointing to the quoted message */}
               <div className="absolute -bottom-2 right-4 w-0 h-0 border-l-6 border-r-6 border-t-6 border-l-transparent border-r-transparent border-t-muted/40"></div>
               <div className="prose prose-sm prose-zinc dark:prose-invert max-w-none">
@@ -145,10 +145,10 @@ export function ChatBubble({
         {/* Main message bubble */}
         <div
           className={cn(
-            "max-w-[80%] radius-2xl px-4 py-3 text-body-sm leading-relaxed elevation-sm interactive transition-all duration-200 relative",
+            "w-auto max-w-[85%] sm:max-w-[75%] radius-2xl px-3 py-2 sm:px-4 sm:py-3 text-responsive-sm leading-relaxed elevation-sm interactive transition-all duration-200 relative break-words",
             isUser
-              ? "bg-white text-black radius-br-sm border border-gray-200 elevation-xs"
-              : "bg-card text-foreground radius-bl-sm border border-border/50 elevation-xs",
+              ? "bg-white text-black radius-br-sm border border-gray-200 elevation-xs ml-auto"
+              : "bg-card text-foreground radius-bl-sm border border-border/50 elevation-xs mr-auto",
             className
           )}
         >
