@@ -99,7 +99,7 @@ export const ChatInput = React.forwardRef<
           onClick={handleSubmit}
           disabled={disabled || isSubmitting || !value.trim()}
           size="icon"
-          className="absolute right-2 bottom-2 h-8 w-8 rounded-full bg-primary text-white hover:bg-primary/90 transition-all duration-200 hover:scale-105 active:scale-95 disabled:opacity-50 disabled:cursor-not-allowed"
+          className="absolute right-2 bottom-2 h-8 w-8 rounded-full bg-gradient-primary-soft text-white hover:bg-gradient-primary transition-all duration-200 hover:scale-105 active:scale-95 disabled:opacity-50 disabled:cursor-not-allowed"
         >
           {isSubmitting ? (
             <div className="h-4 w-4 animate-spin rounded-full border-2 border-current border-t-transparent" />

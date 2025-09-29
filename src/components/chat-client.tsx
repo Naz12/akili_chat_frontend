@@ -283,7 +283,7 @@ export default function ChatClient() {
     return (
       <div className="flex justify-center items-center h-full min-h-[400px] animate-in fade-in-50 duration-500">
         <div className="text-center max-w-md">
-          <div className="text-display-md bg-gradient-to-r from-primary to-primary/70 bg-clip-text text-transparent mb-3">
+          <div className="text-display-md bg-gradient-to-r from-primary-600 to-accent-600 bg-clip-text text-transparent mb-3">
             Hey there, {user.name}! 👋
           </div>
           <div className="text-body-lg text-muted-foreground mb-6">
@@ -323,9 +323,9 @@ export default function ChatClient() {
                     <div className="flex justify-start animate-in slide-in-from-bottom-2 duration-300">
                       <div className="flex items-center gap-3 rounded-2xl bg-card border border-border/50 px-4 py-3 text-sm shadow-sm">
                         <div className="flex gap-1">
-                          <div className="h-2 w-2 animate-bounce rounded-full bg-primary/60 [animation-delay:-0.3s]"></div>
-                          <div className="h-2 w-2 animate-bounce rounded-full bg-primary/60 [animation-delay:-0.15s]"></div>
-                          <div className="h-2 w-2 animate-bounce rounded-full bg-primary/60"></div>
+                          <div className="h-2 w-2 animate-bounce rounded-full bg-gradient-to-r from-primary to-accent [animation-delay:-0.3s]"></div>
+                          <div className="h-2 w-2 animate-bounce rounded-full bg-gradient-to-r from-primary to-accent [animation-delay:-0.15s]"></div>
+                          <div className="h-2 w-2 animate-bounce rounded-full bg-gradient-to-r from-primary to-accent"></div>
                         </div>
                         <span className="text-body-sm text-muted-foreground font-medium">Akili is thinking...</span>
                       </div>

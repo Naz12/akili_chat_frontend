@@ -97,7 +97,7 @@ export function Sidebar({
           <div className="flex gap-2">
             <Button
               onClick={onNewChat}
-              className="w-full transition-all duration-200 bg-primary text-primary-foreground hover:bg-primary/90 shadow-sm hover:shadow-md active:scale-95"
+              className="w-full bg-gradient-primary-soft text-white hover:bg-gradient-primary shadow-sm hover:shadow-md transition-all duration-200 active:scale-95"
             >
               New Chat
             </Button>

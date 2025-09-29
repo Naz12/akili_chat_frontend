@@ -59,10 +59,10 @@ export function Navbar({ onToggleSidebar, sidebarOpen }: { onToggleSidebar?: () 
           {isLoading ? null : (
             !isLoggedIn ? (
               <>
-                <Button variant="ghost" asChild>
+                <Button variant="ghost" asChild className="bg-primary-subtle">
                   <Link href="/auth/login">Log in</Link>
                 </Button>
-                <Button asChild className="transition-colors bg-black text-white hover:bg-black/90 dark:bg-zinc-800 dark:text-zinc-100 dark:hover:bg-zinc-700">
+                <Button asChild className="bg-gradient-primary text-white hover:bg-gradient-primary shadow-sm hover:shadow-md transition-all duration-200">
                   <Link href="/auth/signup">Sign up</Link>
                 </Button>
               </>
