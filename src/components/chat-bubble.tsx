@@ -67,23 +67,26 @@ const markdownComponents: Components = {
   },
 
   // Handle paragraph wrapping around code blocks
-  p({ children }) {
-    // Check if this paragraph contains code elements
-    const hasCodeElement = React.Children.toArray(children).some(child => {
+  p({ children, node }) {
+    // Check if this paragraph contains ONLY a code block (not inline code)
+    const childArray = React.Children.toArray(children);
+    
+    // If only one child and it's a code element or CodeBlock, unwrap the paragraph
+    if (childArray.length === 1) {
+      const child = childArray[0];
       if (React.isValidElement(child)) {
         // Check for CodeBlock component
-        if (child.type === CodeBlock) return true;
-        // Check for code elements
-        if (child.type === 'code') return true;
-        // Check for div elements with data-codeblock
-        if (child.type === 'div' && child.props && typeof child.props === 'object' && 'data-codeblock' in child.props) return true;
+        if (child.type === CodeBlock) return <>{children}</>;
+        // Check for div with data-codeblock attribute
+        const props = child.props as Record<string, unknown>;
+        if (child.type === 'div' && props && typeof props === 'object' && 'data-codeblock' in props) {
+          return <>{children}</>;
+        }
+        // Check for code element that's not inline (has language class)
+        if (child.type === 'code' && props && typeof props.className === 'string' && props.className.includes('language-')) {
+          return <>{children}</>;
+        }
       }
-      return false;
-    });
-    
-    if (hasCodeElement) {
-      // Return children directly without paragraph wrapper to avoid nesting issues
-      return <>{children}</>;
     }
     
     // For normal text content, wrap in paragraph

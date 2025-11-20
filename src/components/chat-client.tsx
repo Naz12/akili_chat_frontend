@@ -159,7 +159,7 @@ export default function ChatClient() {
         setActiveId(result.sessionId);
         try { router.replace(`/chat?c=${result.sessionId}`); } catch {}
         const title = deriveTitleFromReply(result.content);
-        upsertSession({ id: result.sessionId, title });
+        upsertSession({ id: result.sessionId, title, created_at: new Date().toISOString() });
       }
     } catch (err: unknown) {
       const message = err instanceof Error ? err.message : "Failed to get response.";
