@@ -15,6 +15,7 @@ import { getStoredUser } from "@/lib/auth";
 import { usePullToRefresh } from "@/hooks/use-pull-to-refresh";
 import { useChatURLState, useBrowserNavigation } from "@/hooks/use-url-state";
 import { useNavigation } from "@/hooks/use-navigation";
+import { useI18n } from "@/lib/i18n/context";
 
 type Chat = { id: string; title: string; messages: ChatMessage[]; sessionId?: string };
 
@@ -66,6 +67,7 @@ function parseQuotedMessage(content: string): { content: string; quotedMessage?:
 }
 
 export default function ChatClient() {
+  const { t } = useI18n();
   const searchParams = useSearchParams();
   const router = useRouter();
   const [chats, setChats] = React.useState<Chat[]>([]);
@@ -349,7 +351,7 @@ export default function ChatClient() {
                           <div className="h-2 w-2 animate-bounce rounded-full bg-gradient-to-r from-primary to-accent [animation-delay:-0.15s]"></div>
                           <div className="h-2 w-2 animate-bounce rounded-full bg-gradient-to-r from-primary to-accent"></div>
                         </div>
-                        <span className="text-body-sm text-muted-foreground font-medium">Akili is thinking...</span>
+                        <span className="text-body-sm text-muted-foreground font-medium">{t.chat.akiliIsThinking}</span>
                       </div>
                     </div>
                   )}
@@ -369,7 +371,7 @@ export default function ChatClient() {
               onCancelReply={() => setReplyTo(null)}
             />
             <p className="mt-2.5 text-center text-caption-md text-muted-foreground/70 transition-opacity">
-              Press Enter to send, Shift+Enter for newline
+              {t.chat.pressEnterToSend}
             </p>
           </div>
     </div>

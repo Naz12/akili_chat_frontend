@@ -1,10 +1,11 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 import "./globals.css";
 import { ThemeProvider } from "@/components/theme-provider";
 import { AuthProvider } from "@/components/auth-provider";
 import { NavigationProvider } from "@/hooks/use-navigation";
 import { ConditionalLayout } from "@/components/conditional-layout";
+import { I18nProvider } from "@/lib/i18n/context";
 
 const geistSans = Geist({
   variable: "--font-geist-sans",
@@ -20,10 +21,6 @@ export const metadata: Metadata = {
   title: "Akili",
   description: "Akili – a clean, modern ChatGPT-style UI",
   manifest: "/manifest.json",
-  themeColor: [
-    { media: "(prefers-color-scheme: light)", color: "#2563eb" },
-    { media: "(prefers-color-scheme: dark)", color: "#3b82f6" },
-  ],
   appleWebApp: {
     capable: true,
     statusBarStyle: "default",
@@ -32,13 +29,18 @@ export const metadata: Metadata = {
   formatDetection: {
     telephone: false,
   },
-  viewport: {
-    width: "device-width",
-    initialScale: 1,
-    maximumScale: 1,
-    userScalable: false,
-    viewportFit: "cover",
-  },
+};
+
+export const viewport: Viewport = {
+  width: "device-width",
+  initialScale: 1,
+  maximumScale: 1,
+  userScalable: false,
+  viewportFit: "cover",
+  themeColor: [
+    { media: "(prefers-color-scheme: light)", color: "#2563eb" },
+    { media: "(prefers-color-scheme: dark)", color: "#3b82f6" },
+  ],
 };
 
 export default function RootLayout({
@@ -49,15 +51,17 @@ export default function RootLayout({
   return (
     <html lang="en" suppressHydrationWarning>
       <body className={`${geistSans.variable} ${geistMono.variable} antialiased mobile-full-height safe-area-inset-all`}>
-        <ThemeProvider>
-          <AuthProvider>
-            <NavigationProvider>
-              <ConditionalLayout>
-                {children}
-              </ConditionalLayout>
-            </NavigationProvider>
-          </AuthProvider>
-        </ThemeProvider>
+        <I18nProvider>
+          <ThemeProvider>
+            <AuthProvider>
+              <NavigationProvider>
+                <ConditionalLayout>
+                  {children}
+                </ConditionalLayout>
+              </NavigationProvider>
+            </AuthProvider>
+          </ThemeProvider>
+        </I18nProvider>
       </body>
     </html>
   );

@@ -13,10 +13,14 @@ import { ThemeToggle } from "@/components/theme-toggle";
 import { useAuth } from "@/components/auth-provider";
 import { Input } from "@/components/ui/input";
 import { Eye, EyeOff, Lock } from "lucide-react";
+import { useI18n } from "@/lib/i18n/context";
+import { LanguageSelector } from "@/components/language-selector";
+import { cn } from "@/lib/utils";
 
 export default function ProfilePage() {
   const router = useRouter();
   const { user, isLoading } = useAuth();
+  const { t } = useI18n();
   const [isSubmitting, setIsSubmitting] = React.useState(false);
   const [subscription, setSubscription] = React.useState<Subscription | null>(null);
   const [subLoading, setSubLoading] = React.useState(true);
@@ -69,12 +73,12 @@ export default function ProfilePage() {
     setPasswordSuccess(null);
     
     if (newPassword !== confirmPassword) {
-      setPasswordError("New passwords do not match");
+      setPasswordError(t.profile.passwordMismatch);
       return;
     }
     
     if (newPassword.length < 8) {
-      setPasswordError("New password must be at least 8 characters long");
+      setPasswordError(t.profile.passwordTooShort);
       return;
     }
     
@@ -85,13 +89,13 @@ export default function ProfilePage() {
         password: newPassword,
         password_confirmation: confirmPassword,
       });
-      setPasswordSuccess("Password changed successfully!");
+      setPasswordSuccess(t.profile.passwordChanged);
       setCurrentPassword("");
       setNewPassword("");
       setConfirmPassword("");
       setShowChangePassword(false);
     } catch (err: unknown) {
-      const message = err instanceof Error ? err.message : "Failed to change password";
+      const message = err instanceof Error ? err.message : t.profile.passwordError;
       setPasswordError(message);
     } finally {
       setIsChangingPassword(false);
@@ -101,126 +105,211 @@ export default function ProfilePage() {
   // Show loading state during hydration to prevent mismatch
   if (isLoading) {
     return (
-      <main className="container mx-auto p-6">
-        <Card>
-          <CardHeader>
-            <CardTitle>Profile</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <Skeleton className="h-4 w-32" />
-          </CardContent>
-        </Card>
+      <main className="h-full overflow-y-auto">
+        <div className="container mx-auto p-4 sm:p-6 max-w-6xl">
+          <Card className="radius-xl border-border/50 shadow-lg">
+            <CardHeader>
+              <CardTitle>{t.profile.title}</CardTitle>
+            </CardHeader>
+            <CardContent>
+              <Skeleton className="h-4 w-32" />
+            </CardContent>
+          </Card>
+        </div>
       </main>
     );
   }
 
   if (!user) {
     return (
-      <main className="container mx-auto p-6">
-        <Card>
-          <CardHeader>
-            <CardTitle>Profile</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <p className="text-sm text-muted-foreground">You are not logged in.</p>
-            <Button className="mt-4" onClick={() => router.push("/auth/login")}>Log in</Button>
-          </CardContent>
-        </Card>
+      <main className="h-full overflow-y-auto">
+        <div className="container mx-auto p-4 sm:p-6 max-w-6xl">
+          <Card className="radius-xl border-border/50 shadow-lg">
+            <CardHeader>
+              <CardTitle>{t.profile.title}</CardTitle>
+            </CardHeader>
+            <CardContent>
+              <p className="text-sm text-muted-foreground">You are not logged in.</p>
+              <Button className="mt-4" onClick={() => router.push("/auth/login")}>Log in</Button>
+            </CardContent>
+          </Card>
+        </div>
       </main>
     );
   }
 
   return (
-    <main className="container mx-auto p-6">
-        <Card>
-          <CardHeader>
-            <CardTitle>Your Profile</CardTitle>
-          </CardHeader>
-          <CardContent className="space-y-4">
-            <div className="flex items-center gap-3">
-              <UserAvatar name={user.name} size={40} />
-              <div>
-                <div className="font-medium">{user.name}</div>
-                <div className="text-sm text-muted-foreground">{user.email}</div>
+    <main className="h-full overflow-y-auto">
+      <div className="container mx-auto p-4 sm:p-6 lg:p-8 max-w-6xl">
+        <div className="space-y-4 sm:space-y-6 pb-8">
+          {/* Header Section */}
+          <div className="flex items-center justify-between mb-2">
+            <h1 className="text-2xl sm:text-3xl font-bold">{t.profile.yourProfile}</h1>
+          </div>
+
+          {/* User Profile Card */}
+          <Card className={cn(
+            "radius-xl border-border/50",
+            "shadow-lg",
+            "bg-card/95 backdrop-blur-sm"
+          )}>
+            <CardHeader className="pb-4">
+              <CardTitle className="text-xl font-semibold">{t.profile.account}</CardTitle>
+            </CardHeader>
+            <CardContent className="space-y-6">
+              {/* User Info Section */}
+              <div className={cn(
+                "flex items-center gap-4 p-5",
+                "radius-lg bg-gradient-to-br from-muted/40 to-muted/20",
+                "border border-border/30",
+                "shadow-sm"
+              )}>
+                <UserAvatar name={user.name} size={64} />
+                <div className="flex-1 min-w-0">
+                  <div className="text-xl font-bold truncate mb-1">{user.name}</div>
+                  <div className="text-sm text-muted-foreground truncate">{user.email}</div>
+                </div>
               </div>
-            </div>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <Info label="Region" value={user.region ?? "—"} />
-              <Info label="Role" value={user.role ?? "user"} />
-              <Info label="Verified" value={user.email_verified_at ? "Yes" : "No"} />
-              <Info label="Created" value={user.created_at ?? "—"} />
-              {subLoading ? (
-                <>
-                  <div className="rounded-md border p-3">
-                    <div className="text-xs uppercase text-muted-foreground">Current Plan</div>
-                    <Skeleton className="mt-2 h-4 w-28" />
-                  </div>
-                  <div className="rounded-md border p-3">
-                    <div className="text-xs uppercase text-muted-foreground">Plan Status</div>
-                    <Skeleton className="mt-2 h-4 w-20" />
-                  </div>
-                </>
-              ) : (
-                <>
-                  <Info label="Current Plan" value={subscription ? subscription.plan?.name : "None"} />
-                  <Info label="Plan Status" value={subscription ? (subscription.is_active ? "active" : subscription.is_expired ? "expired" : "inactive") : "—"} />
-                </>
+
+              {/* Account Information Grid */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+                <Info label={t.profile.region} value={user.region ?? "—"} />
+                <Info label={t.profile.role} value={user.role ?? "user"} />
+                <Info label={t.profile.verified} value={user.email_verified_at ? t.profile.yes : t.profile.no} />
+                <Info label={t.profile.created} value={user.created_at ? new Date(user.created_at).toLocaleDateString() : "—"} />
+                {subLoading ? (
+                  <>
+                    <div className="rounded-lg border border-border/50 p-4 bg-muted/20">
+                      <div className="text-xs uppercase text-muted-foreground mb-2">{t.profile.currentPlan}</div>
+                      <Skeleton className="h-4 w-28" />
+                    </div>
+                    <div className="rounded-lg border border-border/50 p-4 bg-muted/20">
+                      <div className="text-xs uppercase text-muted-foreground mb-2">{t.profile.planStatus}</div>
+                      <Skeleton className="h-4 w-20" />
+                    </div>
+                  </>
+                ) : (
+                  <>
+                    <Info 
+                      label={t.profile.currentPlan} 
+                      value={subscription ? subscription.plan?.name : t.profile.none} 
+                    />
+                    <Info 
+                      label={t.profile.planStatus} 
+                      value={
+                        subscription 
+                          ? (subscription.is_active ? t.profile.active : subscription.is_expired ? t.profile.expired : t.profile.inactive)
+                          : "—"
+                      } 
+                    />
+                  </>
+                )}
+              </div>
+              
+              {subError && (
+                <div className="p-4 rounded-lg bg-destructive/10 border border-destructive/20 text-sm text-destructive">
+                  {subError}
+                </div>
               )}
-            </div>
-            {subError && (
-              <div className="text-sm text-red-600">{subError}</div>
-            )}
-            
-            {/* Settings Section */}
-            <div className="pt-4 border-t">
-              <h3 className="text-sm font-medium mb-3">Settings</h3>
-              <div className="space-y-3">
-                <div className="flex items-center justify-between p-3 rounded-md border">
-                  <div>
-                    <div className="text-sm font-medium">Theme</div>
-                    <div className="text-xs text-muted-foreground">Switch between light and dark mode</div>
-                  </div>
-                  <ThemeToggle />
+            </CardContent>
+          </Card>
+
+          {/* Preferences Section */}
+          <Card className={cn(
+            "radius-xl border-border/50",
+            "shadow-lg",
+            "bg-card/95 backdrop-blur-sm"
+          )}>
+            <CardHeader className="pb-4">
+              <CardTitle className="text-xl font-semibold">{t.profile.preferences}</CardTitle>
+            </CardHeader>
+            <CardContent className="space-y-4">
+              {/* Language Selector */}
+              <div className={cn(
+                "p-5 rounded-xl border-2 border-border/60 dark:border-border/40",
+                "bg-gradient-to-br from-muted/40 to-muted/20",
+                "transition-all duration-200",
+                "hover:border-primary/30 hover:shadow-md",
+                "ring-1 ring-border/20"
+              )}>
+                <div className="mb-4">
+                  <div className="text-base font-semibold mb-1.5 text-foreground">{t.profile.language}</div>
+                  <div className="text-sm text-muted-foreground">{t.profile.selectLanguage}</div>
                 </div>
-                
-                <div className="flex items-center justify-between p-3 rounded-md border">
-                  <div>
-                    <div className="text-sm font-medium">Password</div>
-                    <div className="text-xs text-muted-foreground">Change your account password</div>
-                  </div>
-                  <Button 
-                    variant="outline" 
-                    size="sm"
-                    onClick={() => setShowChangePassword(!showChangePassword)}
-                  >
-                    {showChangePassword ? "Cancel" : "Change Password"}
-                  </Button>
-                </div>
+                <LanguageSelector />
               </div>
-            </div>
+
+              {/* Theme Toggle */}
+              <div className={cn(
+                "flex items-center justify-between p-5 rounded-lg border border-border/50",
+                "bg-muted/20",
+                "transition-all duration-200",
+                "hover:bg-muted/30 hover:shadow-sm"
+              )}>
+                <div>
+                  <div className="text-sm font-semibold mb-1">{t.profile.theme}</div>
+                  <div className="text-xs text-muted-foreground">{t.profile.themeDescription}</div>
+                </div>
+                <ThemeToggle />
+              </div>
+              
+              {/* Password Change */}
+              <div className={cn(
+                "flex items-center justify-between p-5 rounded-lg border border-border/50",
+                "bg-muted/20",
+                "transition-all duration-200",
+                "hover:bg-muted/30 hover:shadow-sm"
+              )}>
+                <div>
+                  <div className="text-sm font-semibold mb-1">{t.profile.password}</div>
+                  <div className="text-xs text-muted-foreground">{t.profile.passwordDescription}</div>
+                </div>
+                <Button 
+                  variant="outline" 
+                  size="sm"
+                  onClick={() => setShowChangePassword(!showChangePassword)}
+                  className="radius-lg"
+                >
+                  {showChangePassword ? t.common.cancel : t.profile.changePassword}
+                </Button>
+              </div>
+            </CardContent>
+          </Card>
             
-            {/* Change Password Form */}
-            {showChangePassword && (
-              <div className="pt-4 border-t">
-                <h3 className="text-sm font-medium mb-3">Change Password</h3>
+          {/* Change Password Section */}
+          {showChangePassword && (
+            <Card className={cn(
+              "radius-xl border-border/50",
+              "shadow-lg",
+              "bg-card/95 backdrop-blur-sm"
+            )}>
+              <CardHeader className="pb-4">
+                <CardTitle className="text-xl font-semibold">{t.profile.changePassword}</CardTitle>
+              </CardHeader>
+              <CardContent className="space-y-4">
                 <form onSubmit={handleChangePassword} className="space-y-4">
                   <div className="space-y-2">
-                    <label className="text-sm font-medium">Current Password</label>
+                    <label className="text-sm font-medium">{t.profile.currentPassword}</label>
                     <div className="relative">
-                      <Lock className="absolute left-3 top-1/2 transform -translate-y-1/2 text-muted-foreground h-4 w-4" />
+                      <Lock className="absolute left-3 top-1/2 transform -translate-y-1/2 text-muted-foreground h-4 w-4 z-10" />
                       <Input
                         type={showCurrentPassword ? "text" : "password"}
                         value={currentPassword}
                         onChange={(e) => setCurrentPassword(e.target.value)}
-                        placeholder="Enter current password"
+                        placeholder={t.profile.currentPassword}
                         required
                         disabled={isChangingPassword}
-                        className="pl-10 pr-10"
+                        className={cn(
+                          "pl-10 pr-10",
+                          "radius-lg",
+                          "border-border/60 dark:border-border/40",
+                          "focus:border-primary/60 focus:ring-2 focus:ring-primary/20"
+                        )}
                       />
                       <button
                         type="button"
                         onClick={() => setShowCurrentPassword(!showCurrentPassword)}
-                        className="absolute right-3 top-1/2 transform -translate-y-1/2 text-muted-foreground hover:text-foreground"
+                        className="absolute right-3 top-1/2 transform -translate-y-1/2 text-muted-foreground hover:text-foreground transition-colors"
                         disabled={isChangingPassword}
                       >
                         {showCurrentPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
@@ -229,22 +318,27 @@ export default function ProfilePage() {
                   </div>
                   
                   <div className="space-y-2">
-                    <label className="text-sm font-medium">New Password</label>
+                    <label className="text-sm font-medium">{t.profile.newPassword}</label>
                     <div className="relative">
-                      <Lock className="absolute left-3 top-1/2 transform -translate-y-1/2 text-muted-foreground h-4 w-4" />
+                      <Lock className="absolute left-3 top-1/2 transform -translate-y-1/2 text-muted-foreground h-4 w-4 z-10" />
                       <Input
                         type={showNewPassword ? "text" : "password"}
                         value={newPassword}
                         onChange={(e) => setNewPassword(e.target.value)}
-                        placeholder="Enter new password"
+                        placeholder={t.profile.newPassword}
                         required
                         disabled={isChangingPassword}
-                        className="pl-10 pr-10"
+                        className={cn(
+                          "pl-10 pr-10",
+                          "radius-lg",
+                          "border-border/60 dark:border-border/40",
+                          "focus:border-primary/60 focus:ring-2 focus:ring-primary/20"
+                        )}
                       />
                       <button
                         type="button"
                         onClick={() => setShowNewPassword(!showNewPassword)}
-                        className="absolute right-3 top-1/2 transform -translate-y-1/2 text-muted-foreground hover:text-foreground"
+                        className="absolute right-3 top-1/2 transform -translate-y-1/2 text-muted-foreground hover:text-foreground transition-colors"
                         disabled={isChangingPassword}
                       >
                         {showNewPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
@@ -253,22 +347,27 @@ export default function ProfilePage() {
                   </div>
                   
                   <div className="space-y-2">
-                    <label className="text-sm font-medium">Confirm New Password</label>
+                    <label className="text-sm font-medium">{t.profile.confirmPassword}</label>
                     <div className="relative">
-                      <Lock className="absolute left-3 top-1/2 transform -translate-y-1/2 text-muted-foreground h-4 w-4" />
+                      <Lock className="absolute left-3 top-1/2 transform -translate-y-1/2 text-muted-foreground h-4 w-4 z-10" />
                       <Input
                         type={showConfirmPassword ? "text" : "password"}
                         value={confirmPassword}
                         onChange={(e) => setConfirmPassword(e.target.value)}
-                        placeholder="Confirm new password"
+                        placeholder={t.profile.confirmPassword}
                         required
                         disabled={isChangingPassword}
-                        className="pl-10 pr-10"
+                        className={cn(
+                          "pl-10 pr-10",
+                          "radius-lg",
+                          "border-border/60 dark:border-border/40",
+                          "focus:border-primary/60 focus:ring-2 focus:ring-primary/20"
+                        )}
                       />
                       <button
                         type="button"
                         onClick={() => setShowConfirmPassword(!showConfirmPassword)}
-                        className="absolute right-3 top-1/2 transform -translate-y-1/2 text-muted-foreground hover:text-foreground"
+                        className="absolute right-3 top-1/2 transform -translate-y-1/2 text-muted-foreground hover:text-foreground transition-colors"
                         disabled={isChangingPassword}
                       >
                         {showConfirmPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
@@ -277,20 +376,33 @@ export default function ProfilePage() {
                   </div>
                   
                   {passwordError && (
-                    <div className="p-3 rounded-md bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800">
-                      <p className="text-sm text-red-600 dark:text-red-400">{passwordError}</p>
+                    <div className={cn(
+                      "p-3 rounded-lg",
+                      "bg-destructive/10 border border-destructive/20",
+                      "text-sm text-destructive"
+                    )}>
+                      {passwordError}
                     </div>
                   )}
                   
                   {passwordSuccess && (
-                    <div className="p-3 rounded-md bg-green-50 dark:bg-green-900/20 border border-green-200 dark:border-green-800">
-                      <p className="text-sm text-green-600 dark:text-green-400">{passwordSuccess}</p>
+                    <div className={cn(
+                      "p-3 rounded-lg",
+                      "bg-green-50 dark:bg-green-900/20",
+                      "border border-green-200 dark:border-green-800",
+                      "text-sm text-green-600 dark:text-green-400"
+                    )}>
+                      {passwordSuccess}
                     </div>
                   )}
                   
-                  <div className="flex gap-2">
-                    <Button type="submit" disabled={isChangingPassword}>
-                      {isChangingPassword ? "Changing..." : "Change Password"}
+                  <div className="flex gap-2 pt-2">
+                    <Button 
+                      type="submit" 
+                      disabled={isChangingPassword}
+                      className="radius-lg"
+                    >
+                      {isChangingPassword ? t.common.loading : t.profile.changePassword}
                     </Button>
                     <Button 
                       type="button" 
@@ -304,34 +416,61 @@ export default function ProfilePage() {
                         setPasswordSuccess(null);
                       }}
                       disabled={isChangingPassword}
+                      className="radius-lg"
                     >
-                      Cancel
+                      {t.common.cancel}
                     </Button>
                   </div>
                 </form>
+              </CardContent>
+            </Card>
+          )}
+          
+          {/* Actions Section */}
+          <Card className={cn(
+            "radius-xl border-border/50",
+            "shadow-lg",
+            "bg-card/95 backdrop-blur-sm"
+          )}>
+            <CardHeader className="pb-4">
+              <CardTitle className="text-xl font-semibold">{t.profile.settings}</CardTitle>
+            </CardHeader>
+            <CardContent>
+              <div className="flex flex-wrap gap-3">
+                <Button variant="secondary" asChild className="radius-lg flex-1 sm:flex-initial">
+                  <Link href="/pricing">{t.profile.upgradePlan}</Link>
+                </Button>
+                <Button variant="secondary" asChild className="radius-lg flex-1 sm:flex-initial">
+                  <Link href="/billing">{t.profile.billing}</Link>
+                </Button>
+                <Button 
+                  onClick={handleLogout} 
+                  disabled={isSubmitting}
+                  variant="outline"
+                  className="radius-lg flex-1 sm:flex-initial"
+                >
+                  {isSubmitting ? t.profile.loggingOut : t.profile.logout}
+                </Button>
               </div>
-            )}
-            
-            <div className="pt-2 flex flex-wrap gap-2">
-              <Button variant="secondary" asChild>
-                <Link href="/pricing">Upgrade plan</Link>
-              </Button>
-              <Button variant="secondary" asChild>
-                <Link href="/billing">Billing</Link>
-              </Button>
-              <Button onClick={handleLogout} disabled={isSubmitting}>Log out</Button>
-            </div>
-          </CardContent>
-        </Card>
+            </CardContent>
+          </Card>
+        </div>
+      </div>
     </main>
   );
 }
 
 function Info({ label, value }: { label: string; value: React.ReactNode }) {
   return (
-    <div className="rounded-md border p-3">
-      <div className="text-xs uppercase text-muted-foreground">{label}</div>
-      <div className="text-sm">{value}</div>
+    <div className={cn(
+      "rounded-lg border border-border/50 p-4 sm:p-5",
+      "bg-muted/20",
+      "transition-all duration-200",
+      "hover:bg-muted/30 hover:shadow-sm",
+      "min-h-[80px] flex flex-col justify-center"
+    )}>
+      <div className="text-xs uppercase text-muted-foreground mb-2 font-semibold tracking-wide">{label}</div>
+      <div className="text-sm sm:text-base font-medium break-words">{value}</div>
     </div>
   );
 }

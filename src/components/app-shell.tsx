@@ -11,14 +11,18 @@ import { useKeyboardShortcuts } from "@/hooks/use-keyboard-shortcuts";
 import { NavigationLoading } from "@/components/navigation-loading";
 import { DeepLinkHandler } from "@/components/deep-link-handler";
 import { useBrowserNavigationHandler, useScrollRestoration } from "@/hooks/use-browser-navigation";
+import { usePathname } from "next/navigation";
+import { cn } from "@/lib/utils";
 
 export function AppShell({ children }: { children: React.ReactNode }) {
   const router = useRouter();
+  const pathname = usePathname();
   const [sidebarOpen, setSidebarOpen] = React.useState(false);
   const { isLoggedIn, isLoading } = useAuth();
   const [hasAutoOpened, setHasAutoOpened] = React.useState(false);
   const [mounted, setMounted] = React.useState(false);
   const containerRef = React.useRef<HTMLDivElement>(null);
+  const isProfilePage = pathname === '/profile';
 
   // Browser navigation handling
   useBrowserNavigationHandler({
@@ -118,15 +122,20 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   return (
     <ChatSessionsProvider>
       <NavigationLoading />
-      <div ref={containerRef} className="flex h-screen w-full mobile-full-height">
+      <div ref={containerRef} className="flex h-screen w-full mobile-full-height overflow-hidden">
         {isLoggedIn && (
           <Sidebar open={sidebarOpen} onClose={() => setSidebarOpen(false)} onNewChat={handleNewChat} />
         )}
-        <div className="flex flex-1 flex-col">
+        <div className="flex flex-1 flex-col min-w-0 overflow-hidden">
           <Navbar onToggleSidebar={() => setSidebarOpen((v) => !v)} sidebarOpen={sidebarOpen} />
           
           <DeepLinkHandler>
-            {children}
+            <div className={cn(
+              "flex-1 overflow-y-auto",
+              isProfilePage && "h-full"
+            )}>
+              {children}
+            </div>
           </DeepLinkHandler>
         </div>
       </div>

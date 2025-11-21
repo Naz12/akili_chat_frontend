@@ -8,7 +8,9 @@ import { cn } from "@/lib/utils";
 import { CodeBlock } from "@/components/CodeBlock";
 import { visit } from "unist-util-visit";
 import type { Root } from "mdast";
-import { Reply, Share2, Copy, ThumbsUp, ThumbsDown } from "lucide-react";
+import { Reply, Share2, Copy, ThumbsUp, ThumbsDown, Volume2, VolumeX } from "lucide-react";
+import { speakText, stopSpeech, isSpeaking as checkIsSpeaking } from "@/lib/tts";
+import { useI18n } from "@/lib/i18n/context";
 
 type Role = "user" | "assistant";
 
@@ -111,9 +113,11 @@ export function ChatBubble({
   onReply?: (message: ChatMessage) => void;
 }) {
   const isUser = message.role === "user";
+  const { t } = useI18n();
   const [liked, setLiked] = React.useState(false);
   const [disliked, setDisliked] = React.useState(false);
   const [copied, setCopied] = React.useState(false);
+  const [isSpeaking, setIsSpeaking] = React.useState(false);
 
   const handleCopy = async () => {
     try {
@@ -163,6 +167,37 @@ export function ChatBubble({
     if (liked) setLiked(false);
   };
 
+  const handleTTS = React.useCallback(async () => {
+    // Stop any ongoing speech
+    if (isSpeaking) {
+      stopSpeech();
+      setIsSpeaking(false);
+      return;
+    }
+
+    try {
+      setIsSpeaking(true);
+      // Use the TTS service which handles language detection and backend API for Amharic
+      await speakText({
+        text: message.content,
+        language: 'auto', // Auto-detect language (supports Amharic)
+      });
+    } catch (error) {
+      console.error('TTS error:', error);
+    } finally {
+      setIsSpeaking(false);
+    }
+  }, [message.content, isSpeaking]);
+
+  // Cleanup on unmount
+  React.useEffect(() => {
+    return () => {
+      if (isSpeaking) {
+        stopSpeech();
+      }
+    };
+  }, [isSpeaking]);
+
   return (
     <div
       id={`msg-${message.id}`}
@@ -179,7 +214,7 @@ export function ChatBubble({
         {isUser && message.quotedMessage && (
           <div className="max-w-[85%] sm:max-w-[75%] mb-2 relative">
             <div className="text-responsive-xs text-muted-foreground mb-1 mr-2 text-right">
-              Replying to {message.quotedMessage.role}
+              {t.chat.replyingTo} {message.quotedMessage.role}
             </div>
             <div className="radius-lg border border-border/30 bg-muted/40 p-2 sm:p-3 text-responsive-sm relative elevation-xs break-words">
               {/* Arrow pointing to the quoted message */}
@@ -233,7 +268,7 @@ export function ChatBubble({
               type="button"
               onClick={() => onReply(message)}
               className="p-1.5 text-muted-foreground hover:text-foreground hover:bg-accent/50 rounded-md transition-colors"
-              title="Reply"
+              title={t.chat.reply}
             >
               <Reply className="h-3.5 w-3.5" />
             </button>
@@ -241,7 +276,7 @@ export function ChatBubble({
               type="button"
               onClick={handleCopy}
               className="p-1.5 text-muted-foreground hover:text-foreground hover:bg-accent/50 rounded-md transition-colors"
-              title={copied ? "Copied!" : "Copy"}
+              title={copied ? t.chat.copied : t.chat.copy}
             >
               <Copy className="h-3.5 w-3.5" />
             </button>
@@ -249,7 +284,7 @@ export function ChatBubble({
               type="button"
               onClick={handleShare}
               className="p-1.5 text-muted-foreground hover:text-foreground hover:bg-accent/50 rounded-md transition-colors"
-              title="Share"
+              title={t.chat.share}
             >
               <Share2 className="h-3.5 w-3.5" />
             </button>
@@ -262,7 +297,7 @@ export function ChatBubble({
                   ? "text-primary hover:text-primary/80 hover:bg-primary/10"
                   : "text-muted-foreground hover:text-foreground hover:bg-accent/50"
               )}
-              title="Like"
+              title={t.chat.like}
             >
               <ThumbsUp className="h-3.5 w-3.5" />
             </button>
@@ -275,9 +310,26 @@ export function ChatBubble({
                   ? "text-destructive hover:text-destructive/80 hover:bg-destructive/10"
                   : "text-muted-foreground hover:text-foreground hover:bg-accent/50"
               )}
-              title="Dislike"
+              title={t.chat.dislike}
             >
               <ThumbsDown className="h-3.5 w-3.5" />
+            </button>
+            <button
+              type="button"
+              onClick={handleTTS}
+              className={cn(
+                "p-1.5 rounded-md transition-colors",
+                isSpeaking
+                  ? "text-primary hover:text-primary/80 hover:bg-primary/10"
+                  : "text-muted-foreground hover:text-foreground hover:bg-accent/50"
+              )}
+              title={isSpeaking ? t.chat.stopReading : t.chat.readAloud}
+            >
+              {isSpeaking ? (
+                <VolumeX className="h-3.5 w-3.5" />
+              ) : (
+                <Volume2 className="h-3.5 w-3.5" />
+              )}
             </button>
           </div>
         ) : null}

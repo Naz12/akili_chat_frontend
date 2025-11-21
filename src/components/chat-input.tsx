@@ -3,9 +3,62 @@
 import * as React from "react";
 import { Textarea } from "@/components/ui/textarea";
 import { Button } from "@/components/ui/button";
-import { Send, X, Paperclip } from "lucide-react";
+import { Send, X, Paperclip, Mic, MicOff } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { uploadAttachment } from "@/lib/chat";
+import { useI18n } from "@/lib/i18n/context";
+
+// Speech Recognition types
+interface SpeechRecognition extends EventTarget {
+  continuous: boolean;
+  interimResults: boolean;
+  lang: string;
+  start(): void;
+  stop(): void;
+  abort(): void;
+  onresult: ((event: SpeechRecognitionEvent) => void) | null;
+  onerror: ((event: SpeechRecognitionErrorEvent) => void) | null;
+  onend: (() => void) | null;
+}
+
+interface SpeechRecognitionEvent {
+  resultIndex: number;
+  results: SpeechRecognitionResultList;
+}
+
+interface SpeechRecognitionErrorEvent {
+  error: string;
+  message: string;
+}
+
+interface SpeechRecognitionResultList {
+  length: number;
+  item(index: number): SpeechRecognitionResult;
+  [index: number]: SpeechRecognitionResult;
+}
+
+interface SpeechRecognitionResult {
+  length: number;
+  item(index: number): SpeechRecognitionAlternative;
+  [index: number]: SpeechRecognitionAlternative;
+  isFinal: boolean;
+}
+
+interface SpeechRecognitionAlternative {
+  transcript: string;
+  confidence: number;
+}
+
+declare global {
+  interface Window {
+    SpeechRecognition: {
+      new (): SpeechRecognition;
+    };
+    webkitSpeechRecognition: {
+      new (): SpeechRecognition;
+    };
+  }
+}
 
 export const ChatInput = React.forwardRef<
   { focus: () => void },
@@ -23,8 +76,13 @@ export const ChatInput = React.forwardRef<
   const [selectedFile, setSelectedFile] = React.useState<File | null>(null);
   const [isUploading, setIsUploading] = React.useState(false);
   const [uploadError, setUploadError] = React.useState<string | null>(null);
+  const [isListening, setIsListening] = React.useState(false);
+  const [speechError, setSpeechError] = React.useState<string | null>(null);
+  const [isFocused, setIsFocused] = React.useState(false);
   const textareaRef = React.useRef<HTMLTextAreaElement>(null);
   const fileInputRef = React.useRef<HTMLInputElement>(null);
+  const recognitionRef = React.useRef<SpeechRecognition | null>(null);
+  const { t, language } = useI18n();
 
   // Expose focus function to parent
   React.useImperativeHandle(ref, () => ({
@@ -91,6 +149,182 @@ export const ChatInput = React.forwardRef<
     }
   };
 
+  // Initialize Speech Recognition
+  const initializeRecognition = React.useCallback(() => {
+    if (typeof window === "undefined") return null;
+
+    const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+    if (!SpeechRecognition) {
+      return null;
+    }
+
+    const recognition = new SpeechRecognition();
+    recognition.continuous = true;
+    recognition.interimResults = true;
+    
+    // Set language based on current language setting
+    const langMap: Record<string, string> = {
+      "am": "am-ET",
+      "om": "om-ET", 
+      "ti": "ti-ET",
+      "en": "en-US"
+    };
+    recognition.lang = langMap[language] || "en-US";
+
+    recognition.onresult = (event: SpeechRecognitionEvent) => {
+      let finalTranscript = "";
+
+      for (let i = event.resultIndex; i < event.results.length; i++) {
+        const result = event.results[i];
+        const transcript = result[0]?.transcript || "";
+        
+        if (result.isFinal && transcript) {
+          finalTranscript += transcript + " ";
+        }
+      }
+
+      if (finalTranscript) {
+        setValue((prev) => {
+          const newValue = prev + finalTranscript;
+          return newValue.trim();
+        });
+      }
+    };
+
+    recognition.onerror = (event: SpeechRecognitionErrorEvent) => {
+      setIsListening(false);
+      
+      // Handle different error types
+      if (event.error === "not-allowed") {
+        setSpeechError(t.chat.microphonePermissionDenied);
+        setTimeout(() => setSpeechError(null), 5000);
+      } else if (event.error === "audio-capture") {
+        // Microphone unavailable - show user-friendly message, don't log to console
+        setSpeechError(t.chat.microphoneUnavailable);
+        setTimeout(() => setSpeechError(null), 5000);
+      } else if (event.error === "aborted") {
+        // User stopped or aborted - don't show error or log
+        return;
+      } else if (event.error === "no-speech") {
+        // No speech detected - this is normal, don't show error or log
+        return;
+      } else if (event.error === "network") {
+        setSpeechError("Network error. Please check your connection.");
+        setTimeout(() => setSpeechError(null), 5000);
+      } else {
+        // For unexpected errors, log and show message
+        console.warn("Speech recognition error:", event.error, event.message);
+        setSpeechError(`Speech recognition error: ${event.error}`);
+        setTimeout(() => setSpeechError(null), 5000);
+      }
+    };
+
+    recognition.onend = () => {
+      setIsListening(false);
+    };
+
+    return recognition;
+  }, [language, t]);
+
+  // Cleanup on unmount
+  React.useEffect(() => {
+    return () => {
+      if (recognitionRef.current) {
+        try {
+          recognitionRef.current.stop();
+          recognitionRef.current.abort();
+        } catch (e) {
+          // Ignore errors when stopping
+        }
+      }
+    };
+  }, []);
+
+  const handleStartVoiceInput = async () => {
+    if (typeof window === "undefined") {
+      setSpeechError(t.chat.voiceInputNotSupported);
+      setTimeout(() => setSpeechError(null), 3000);
+      return;
+    }
+
+    const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+    if (!SpeechRecognition) {
+      setSpeechError(t.chat.voiceInputNotSupported);
+      setTimeout(() => setSpeechError(null), 3000);
+      return;
+    }
+
+    // Stop any existing recognition
+    if (recognitionRef.current) {
+      try {
+        recognitionRef.current.stop();
+        recognitionRef.current.abort();
+      } catch (e) {
+        // Ignore errors
+      }
+    }
+
+    // Initialize new recognition instance
+    const recognition = initializeRecognition();
+    if (!recognition) {
+      setSpeechError(t.chat.voiceInputNotSupported);
+      setTimeout(() => setSpeechError(null), 3000);
+      return;
+    }
+
+    recognitionRef.current = recognition;
+
+    try {
+      // Request microphone permission first
+      if (navigator.mediaDevices && navigator.mediaDevices.getUserMedia) {
+        try {
+          await navigator.mediaDevices.getUserMedia({ audio: true });
+        } catch (permError: any) {
+          console.error("Microphone permission error:", permError);
+          setIsListening(false);
+          if (permError.name === "NotAllowedError" || permError.name === "PermissionDeniedError") {
+            setSpeechError(t.chat.microphonePermissionDenied);
+          } else if (permError.name === "NotFoundError" || permError.name === "DevicesNotFoundError") {
+            setSpeechError(t.chat.microphoneUnavailable);
+          } else {
+            setSpeechError(t.chat.microphoneUnavailable);
+          }
+          setTimeout(() => setSpeechError(null), 5000);
+          return;
+        }
+      }
+
+      recognition.start();
+      setIsListening(true);
+      setSpeechError(null);
+    } catch (error: any) {
+      console.error("Error starting speech recognition:", error);
+      setIsListening(false);
+      
+      if (error?.name === "NotAllowedError" || error?.message?.includes("permission")) {
+        setSpeechError(t.chat.microphonePermissionDenied);
+      } else if (error?.name === "NotFoundError" || error?.message?.includes("audio-capture")) {
+        setSpeechError(t.chat.microphoneUnavailable);
+      } else {
+        setSpeechError(`Failed to start: ${error?.message || "Unknown error"}`);
+      }
+      setTimeout(() => setSpeechError(null), 5000);
+    }
+  };
+
+  const handleStopVoiceInput = () => {
+    if (recognitionRef.current) {
+      try {
+        recognitionRef.current.stop();
+        recognitionRef.current.abort();
+      } catch (error) {
+        console.error("Error stopping speech recognition:", error);
+      }
+    }
+    setIsListening(false);
+    recognitionRef.current = null;
+  };
+
   // --- auto-grow textarea with smooth transitions ---
   React.useEffect(() => {
     const el = textareaRef.current;
@@ -120,7 +354,7 @@ export const ChatInput = React.forwardRef<
         <div className="flex items-start justify-between radius-lg border bg-muted/40 p-2 sm:p-3 text-responsive-xs elevation-sm animate-slide-in">
           <div className="pr-2">
             <div className="text-label-md text-foreground">
-              Replying to assistant
+              {t.chat.replyingTo} assistant
             </div>
             <div className="mt-1 line-clamp-2 whitespace-pre-wrap text-caption-md text-muted-foreground">
               {replyTo.preview}
@@ -171,8 +405,23 @@ export const ChatInput = React.forwardRef<
         </div>
       )}
 
-      {/* Input container with buttons inside */}
-      <div className="relative flex items-end mx-8">
+      {/* Speech recognition error */}
+      {speechError && (
+        <div className="radius-lg border border-destructive/50 bg-destructive/10 p-2 text-responsive-xs text-destructive">
+          {speechError}
+        </div>
+      )}
+
+      {/* Listening indicator */}
+      {isListening && (
+        <div className="radius-lg border border-primary/50 bg-primary/10 p-2 text-responsive-xs text-primary flex items-center gap-2">
+          <div className="h-2 w-2 bg-primary rounded-full animate-pulse" />
+          <span>{t.chat.listening}</span>
+        </div>
+      )}
+
+      {/* Input container with rounded wrapper */}
+      <div className="mx-8">
         <input
           ref={fileInputRef}
           type="file"
@@ -181,46 +430,27 @@ export const ChatInput = React.forwardRef<
           disabled={disabled || isSubmitting || isUploading}
           accept="*/*"
         />
-        <Textarea
-          ref={textareaRef}
-          value={value}
-          onChange={(e) => setValue(e.target.value)}
-          onKeyDown={onKeyDown}
-          placeholder={placeholder ?? "Send a message..."}
-          className={cn(
-            "w-full resize-none radius-2xl pr-32 sm:pr-36",
-            "px-4 py-3 sm:px-4 sm:py-2.5",
-            "text-responsive-base",
-            "border border-border/60 dark:border-border/40",
-            "bg-background/95 backdrop-blur-sm",
-            "placeholder:text-muted-foreground/60 placeholder:transition-opacity",
-            "focus:placeholder:text-muted-foreground/40",
-            "transition-all duration-200 ease-out",
-            "focus:border-primary/60 focus:ring-2 focus:ring-primary/20 focus:ring-offset-0",
-            "focus:shadow-[0_0_0_3px_rgba(59,130,246,0.1)]",
-            "hover:border-border/80 dark:hover:border-border/60",
-            "disabled:opacity-50 disabled:cursor-not-allowed",
-            "mobile-focus keyboard-aware",
-            "text-base leading-relaxed",
-            "shadow-sm",
-            "min-h-[48px]"
-          )}
-          disabled={disabled || isSubmitting || isUploading}
-          rows={1}
-          style={{ 
-            transition: "height 0.2s ease-out, border-color 0.2s ease-out, box-shadow 0.2s ease-out"
-          }}
-        />
-        <div className="absolute right-2.5 top-1/2 -translate-y-1/2 sm:right-3 flex items-center gap-2">
-          {/* Attachment Button */}
+        
+        {/* Rounded container that activates on focus */}
+        <div className={cn(
+          "relative flex items-center gap-2",
+          "radius-2xl",
+          "border transition-all duration-200 ease-out",
+          "bg-background/95 backdrop-blur-sm",
+          "shadow-sm",
+          isFocused 
+            ? "border-primary/60 ring-2 ring-primary/20 shadow-[0_0_0_3px_rgba(59,130,246,0.1)]"
+            : "border-border/60 dark:border-border/40 hover:border-border/80 dark:hover:border-border/60"
+        )}>
+          {/* 1. Attachment Button - First */}
           <Button
             type="button"
             onClick={() => fileInputRef.current?.click()}
-            disabled={disabled || isSubmitting || isUploading}
+            disabled={disabled || isSubmitting || isUploading || isListening}
             size="icon"
             variant="ghost"
             className={cn(
-              "relative",
+              "relative ml-2 flex-shrink-0",
               "h-9 w-9 sm:h-10 sm:w-10",
               "rounded-full",
               "bg-background/90 dark:bg-background/80",
@@ -236,8 +466,8 @@ export const ChatInput = React.forwardRef<
               "disabled:hover:scale-100 disabled:hover:bg-background/90",
               "disabled:hover:border-border/50"
             )}
-            title="Attach file"
-            aria-label="Attach file"
+            title={t.chat.attachFile}
+            aria-label={t.chat.attachFile}
           >
             <Paperclip className={cn(
               "h-4.5 w-4.5 sm:h-5 sm:w-5",
@@ -247,15 +477,104 @@ export const ChatInput = React.forwardRef<
               "group-disabled:text-muted-foreground/50"
             )} />
           </Button>
-          
-          {/* Send Button */}
+
+          {/* 2. Textarea - Second */}
+          <Textarea
+            ref={textareaRef}
+            value={value}
+            onChange={(e) => setValue(e.target.value)}
+            onKeyDown={onKeyDown}
+            onFocus={() => setIsFocused(true)}
+            onBlur={() => setIsFocused(false)}
+            placeholder={placeholder ?? t.chat.sendMessagePlaceholder}
+            disabled={disabled || isSubmitting || isUploading || isListening}
+            className={cn(
+              "flex-1 resize-none shadow-none",
+              "px-4 py-3 sm:px-4 sm:py-2.5",
+              "text-responsive-base",
+              "bg-background/50",
+              "rounded-lg",
+              "!border-0 !border-none",
+              "placeholder:text-muted-foreground/60",
+              "focus:placeholder:text-muted-foreground/60",
+              "focus:!bg-background/50",
+              "focus:!border-0 focus:!border-none focus:!ring-0 focus:!ring-offset-0 focus:!outline-none focus:!shadow-none focus:!ring-offset-0",
+              "focus-visible:!border-0 focus-visible:!border-none focus-visible:!ring-0 focus-visible:!ring-offset-0 focus-visible:!outline-none focus-visible:!shadow-none focus-visible:!ring-offset-0",
+              "hover:!bg-background/50 hover:!border-0 hover:!border-none",
+              "disabled:opacity-50 disabled:cursor-not-allowed",
+              "mobile-focus keyboard-aware",
+              "text-base leading-relaxed",
+              "min-h-[48px]"
+            )}
+            rows={1}
+            style={{ 
+              transition: "height 0.2s ease-out",
+              border: "none !important",
+              borderWidth: "0 !important",
+              outline: "none !important",
+              boxShadow: "none !important",
+              "--tw-ring-width": "0 !important"
+            } as React.CSSProperties}
+          />
+
+          {/* 3. Voice Input Button - Third */}
+          {typeof window !== "undefined" && (window.SpeechRecognition || window.webkitSpeechRecognition) && (
+            <Button
+              type="button"
+              onClick={isListening ? handleStopVoiceInput : handleStartVoiceInput}
+              disabled={disabled || isSubmitting || isUploading}
+              size="icon"
+              variant="ghost"
+              className={cn(
+                "relative flex-shrink-0",
+                "h-9 w-9 sm:h-10 sm:w-10",
+                "rounded-full",
+                isListening 
+                  ? "bg-destructive/90 dark:bg-destructive/80 border-destructive/50"
+                  : "bg-background/90 dark:bg-background/80 border-border/50 dark:border-border/30",
+                "backdrop-blur-md",
+                "border",
+                isListening
+                  ? "hover:bg-destructive/80 hover:border-destructive/60"
+                  : "hover:bg-accent/80 hover:border-primary/40",
+                "hover:scale-110 active:scale-95",
+                "transition-all duration-200 ease-out",
+                "shadow-sm hover:shadow-md",
+                "group",
+                "mobile-focus",
+                "disabled:opacity-40 disabled:cursor-not-allowed",
+                "disabled:hover:scale-100"
+              )}
+              title={isListening ? t.chat.stopVoiceInput : t.chat.startVoiceInput}
+              aria-label={isListening ? t.chat.stopVoiceInput : t.chat.startVoiceInput}
+            >
+              {isListening ? (
+                <MicOff className={cn(
+                  "h-4.5 w-4.5 sm:h-5 sm:w-5",
+                  "text-white",
+                  "transition-colors duration-200",
+                  "animate-pulse"
+                )} />
+              ) : (
+                <Mic className={cn(
+                  "h-4.5 w-4.5 sm:h-5 sm:w-5",
+                  "text-muted-foreground",
+                  "transition-colors duration-200",
+                  "group-hover:text-primary",
+                  "group-disabled:text-muted-foreground/50"
+                )} />
+              )}
+            </Button>
+          )}
+
+          {/* 4. Send Button - Fourth */}
           <Button
             type="button"
             onClick={handleSubmit}
-            disabled={disabled || isSubmitting || isUploading || (!value.trim() && !selectedFile)}
+            disabled={disabled || isSubmitting || isUploading || isListening || (!value.trim() && !selectedFile)}
             size="icon"
             className={cn(
-              "relative",
+              "relative flex-shrink-0 mr-2",
               "h-9 w-9 sm:h-10 sm:w-10",
               "rounded-full",
               "bg-gradient-to-br from-primary-500 to-primary-600",
@@ -283,8 +602,8 @@ export const ChatInput = React.forwardRef<
                 "focus-visible:ring-2 focus-visible:ring-blue-400 dark:focus-visible:ring-blue-500"
               ]
             )}
-            title="Send message"
-            aria-label="Send message"
+            title={t.chat.sendMessage}
+            aria-label={t.chat.sendMessage}
           >
             {isSubmitting || isUploading ? (
               <div className="h-4.5 w-4.5 sm:h-5 sm:w-5 animate-spin rounded-full border-2 border-white/30 border-t-white" />
@@ -297,20 +616,22 @@ export const ChatInput = React.forwardRef<
               )} />
             )}
           </Button>
+
+          {/* Character counter */}
+          {value.trim() && (
+            <div className={cn(
+              "absolute right-2",
+              "text-caption-md text-muted-foreground/60",
+              "transition-all duration-200",
+              "pointer-events-none",
+              "font-medium",
+              value.length > 1800 && "text-warning/90",
+              value.length > 1950 && "text-destructive/90"
+            )}>
+              {value.length}/2000
+            </div>
+          )}
         </div>
-        {value.trim() && (
-          <div className={cn(
-            "absolute right-36 sm:right-40 top-1/2 -translate-y-1/2",
-            "text-caption-md text-muted-foreground/60",
-            "transition-all duration-200",
-            "pointer-events-none",
-            "font-medium",
-            value.length > 1800 && "text-warning/90",
-            value.length > 1950 && "text-destructive/90"
-          )}>
-            {value.length}/2000
-          </div>
-        )}
       </div>
     </div>
   );
