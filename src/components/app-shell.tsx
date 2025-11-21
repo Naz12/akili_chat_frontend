@@ -9,7 +9,6 @@ import { useAuth } from "@/components/auth-provider";
 import { useSwipeElement } from "@/hooks/use-swipe";
 import { useKeyboardShortcuts } from "@/hooks/use-keyboard-shortcuts";
 import { NavigationLoading } from "@/components/navigation-loading";
-import { Breadcrumbs, BreadcrumbsCompact } from "@/components/breadcrumbs";
 import { DeepLinkHandler } from "@/components/deep-link-handler";
 import { useBrowserNavigationHandler, useScrollRestoration } from "@/hooks/use-browser-navigation";
 
@@ -125,22 +124,6 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         )}
         <div className="flex flex-1 flex-col">
           <Navbar onToggleSidebar={() => setSidebarOpen((v) => !v)} sidebarOpen={sidebarOpen} />
-          
-          {/* Breadcrumbs - only show when logged in and not on home page */}
-          {isLoggedIn && (
-            <div className="border-b border-border/30 bg-background/95 backdrop-blur">
-              <div className="container-mobile mx-auto px-4 py-2">
-                {/* Desktop breadcrumbs */}
-                <div className="hidden sm:block">
-                  <Breadcrumbs />
-                </div>
-                {/* Mobile compact breadcrumbs */}
-                <div className="sm:hidden">
-                  <BreadcrumbsCompact />
-                </div>
-              </div>
-            </div>
-          )}
           
           <DeepLinkHandler>
             {children}

@@ -897,25 +897,72 @@ body {
     outline: none;
   }
   
+  /* Enhanced chat input styling */
+  .chat-input-enhanced {
+    border-radius: 0.75rem;
+    border: 1px solid var(--border);
+    background: var(--background);
+    transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+    box-shadow: 0 1px 3px 0 rgba(0, 0, 0, 0.05), 0 1px 2px -1px rgba(0, 0, 0, 0.05);
+  }
+  
+  .chat-input-enhanced:hover {
+    border-color: var(--border);
+    box-shadow: 0 2px 4px 0 rgba(0, 0, 0, 0.08), 0 1px 2px -1px rgba(0, 0, 0, 0.08);
+  }
+  
+  .chat-input-enhanced:focus {
+    border-color: var(--primary);
+    box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.15), 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -2px rgba(0, 0, 0, 0.1);
+    outline: none;
+  }
+  
+  .dark .chat-input-enhanced {
+    border-color: rgba(255, 255, 255, 0.1);
+    background: rgba(30, 41, 59, 0.5);
+  }
+  
+  .dark .chat-input-enhanced:hover {
+    border-color: rgba(255, 255, 255, 0.15);
+  }
+  
+  .dark .chat-input-enhanced:focus {
+    border-color: var(--primary);
+    box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.2), 0 4px 6px -1px rgba(0, 0, 0, 0.3), 0 2px 4px -2px rgba(0, 0, 0, 0.3);
+  }
+  
   /* Navigation enhancements */
   .nav-polished {
     backdrop-filter: blur(12px);
     -webkit-backdrop-filter: blur(12px);
     background: rgba(255, 255, 255, 0.8);
-    border-bottom: 1px solid var(--border);
+    border-bottom: none !important;
     box-shadow: 0 1px 3px 0 rgba(0, 0, 0, 0.1), 0 1px 2px -1px rgba(0, 0, 0, 0.1);
   }
   
   .dark .nav-polished {
     background: rgba(15, 23, 42, 0.8);
+    border-bottom: none !important;
+  }
+  
+  header.nav-polished {
+    border-bottom: none !important;
   }
   
   .sidebar-polished {
-    background: var(--sidebar);
-    border-right: 1px solid var(--border);
-    box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -2px rgba(0, 0, 0, 0.1);
+    border-right: none;
     backdrop-filter: blur(8px);
     -webkit-backdrop-filter: blur(8px);
+    opacity: 0.98;
+    /* Light mode: lighter sidebar background with subtle shadow */
+    background: rgba(248, 250, 252, 0.95);
+    box-shadow: 2px 0 8px -2px rgba(0, 0, 0, 0.08), 1px 0 4px -2px rgba(0, 0, 0, 0.05);
+  }
+  
+  /* Dark mode: darker sidebar background with lighter shadow */
+  .dark .sidebar-polished {
+    background: rgba(15, 23, 42, 0.98);
+    box-shadow: 2px 0 8px -2px rgba(0, 0, 0, 0.2), 1px 0 4px -2px rgba(0, 0, 0, 0.15);
   }
   
   /* Responsive Design Enhancements */

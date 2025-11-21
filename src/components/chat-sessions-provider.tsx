@@ -12,7 +12,7 @@ type ChatSessionsContextValue = {
   upsertSession: (session: Session) => void;
 };
 
-const ChatSessionsContext = React.createContext<ChatSessionsContextValue | undefined>(undefined);
+export const ChatSessionsContext = React.createContext<ChatSessionsContextValue | undefined>(undefined);
 
 export function ChatSessionsProvider({ children }: { children: React.ReactNode }) {
   const [sessions, setSessions] = React.useState<Session[]>([]);

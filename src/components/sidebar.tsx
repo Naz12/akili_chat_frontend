@@ -2,12 +2,13 @@
 
 import * as React from "react";
 import Link from "next/link";
+import Image from "next/image";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
-import { X, MoreVertical, Share2, Pencil, Trash, Search, Filter, Clock, MessageCircle, Copy, Download, Pin, Archive, CheckSquare, Square, Trash2 } from "lucide-react";
+import { X, MoreVertical, Share2, Pencil, Trash, Search, Clock, MessageCircle, Copy, Download, Pin, Archive, CheckSquare, Square, Trash2 } from "lucide-react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { getStoredUser, logout } from "@/lib/auth";
 import { deleteSession, renameSession, listChatSessions } from "@/lib/chat";
@@ -40,7 +41,6 @@ export function Sidebar({
   const [editingTitle, setEditingTitle] = React.useState<string>("");
   const [isSaving, setIsSaving] = React.useState(false);
   const [searchQuery, setSearchQuery] = React.useState<string>("");
-  const [showFilters, setShowFilters] = React.useState(false);
   const [bulkMode, setBulkMode] = React.useState(false);
   const [selectedChats, setSelectedChats] = React.useState<Set<string>>(new Set());
   const isMac = useIsMac();
@@ -173,20 +173,38 @@ export function Sidebar({
       <aside
         className={cn(
           // shared
-          "z-50 flex flex-col overflow-y-auto overflow-x-visible sidebar-polished transition-all duration-200 ease-in-out swipeable safe-area-inset-all ios-scroll-fix",
+          "z-50 flex flex-col overflow-y-auto overflow-x-hidden sidebar-polished transition-all duration-200 ease-in-out swipeable safe-area-inset-all ios-scroll-fix",
           // mobile: overlay slide in/out
           "fixed inset-y-0 left-0 w-[85vw] max-w-[95vw]",
           open ? "translate-x-0" : "-translate-x-full",
-          // desktop: push layout with width transition  
+          // desktop: push layout with width transition (10% smaller: 288px -> 260px, 320px -> 288px)
           "md:relative md:inset-auto md:h-screen md:translate-x-0",
-          open ? "md:w-72 lg:w-80" : "md:w-0",
+          open ? "md:w-[260px] lg:w-[288px]" : "md:w-0",
           className
         )}
       >
         {/* Section 1: Header with toggle */}
         <div className="-mx-4 -mt-4 bg-background/95 px-4 py-3 backdrop-blur md:mx-0 md:mt-0">
           <div className="flex items-center justify-between">
-            <span className="text-heading-md">Akili</span>
+            <div className="flex items-center gap-2">
+              <Image
+                src="/logo 1.jpg"
+                alt="Akili"
+                width={28}
+                height={28}
+                className="block dark:hidden rounded"
+                priority
+              />
+              <Image
+                src="/logo 2.jpg"
+                alt="Akili"
+                width={28}
+                height={28}
+                className="hidden dark:block rounded"
+                priority
+              />
+              <span className="text-heading-md">Akili</span>
+            </div>
             <Button variant="ghost" size="icon" onClick={onClose} aria-label="Close sidebar" className="md:hidden touch-target mobile-focus">
               <X className="h-4 w-4" />
             </Button>
@@ -212,15 +230,6 @@ export function Sidebar({
                   </TooltipContent>
                 </Tooltip>
               </TooltipProvider>
-              <Button
-                variant="ghost"
-                size="icon"
-                onClick={() => setBulkMode(true)}
-                className="interactive-button radius-lg focus-ring touch-target mobile-focus"
-                title="Select multiple chats"
-              >
-                <CheckSquare className="h-4 w-4" />
-              </Button>
             </div>
           ) : (
             <div className="space-y-2">
@@ -261,8 +270,8 @@ export function Sidebar({
           )}
         </div>
 
-        {/* Section 2.5: Search & Filter */}
-        <div className="-mx-4 bg-background/95 px-4 py-2 backdrop-blur md:mx-0 border-b border-border/30">
+        {/* Section 2.5: Search & Bulk Select */}
+        <div className="-mx-4 bg-background/95 px-4 py-2 backdrop-blur md:mx-0 border-b-0">
           <div className="flex gap-2">
             <div className="relative flex-1">
               <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-muted-foreground" />
@@ -276,14 +285,12 @@ export function Sidebar({
             <Button
               variant="ghost"
               size="icon"
-              onClick={() => setShowFilters(!showFilters)}
-              className={cn(
-                "h-8 w-8 interactive-button radius-md focus-ring touch-target-sm",
-                showFilters && "bg-accent text-accent-foreground"
-              )}
+              onClick={() => setBulkMode(true)}
+              className="h-8 w-8 interactive-button radius-md focus-ring touch-target-sm"
+              title="Select multiple chats"
             >
-              <Filter className="h-4 w-4" />
-              <span className="sr-only">Toggle filters</span>
+              <CheckSquare className="h-4 w-4" />
+              <span className="sr-only">Select multiple chats</span>
             </Button>
           </div>
           
@@ -319,7 +326,7 @@ export function Sidebar({
                     className={cn(
                       "group flex items-start justify-between gap-2 radius-lg px-3 py-2 text-body-sm interactive hover:elevation-sm transition-all duration-200 mobile-nav-item mobile-focus",
                       "hover:bg-accent hover:text-accent-foreground",
-                      isActive && "bg-accent text-accent-foreground elevation-sm border border-border/50"
+                      isActive && "bg-accent text-accent-foreground elevation-sm"
                     )}
                     onContextMenu={(e) => {
                       e.preventDefault();
@@ -676,7 +683,7 @@ function ProfileFooter({ userName, userEmail }: { userName?: string | null; user
 
   if (!userName) return null;
   return (
-    <div className="sticky bottom-0 z-10 -mx-4 border-t bg-background/95 px-4 py-3 backdrop-blur-md elevation-sm">
+    <div className="sticky bottom-0 z-10 -mx-4 border-t-0 bg-background/95 px-4 py-3 backdrop-blur-md elevation-sm">
       <div className="relative group">
         <div className="flex items-center gap-3 radius-lg px-2 py-2 interactive hover:elevation-sm transition-all duration-200">
           <Link href="/profile" className="flex items-center gap-3 min-w-0 flex-1">

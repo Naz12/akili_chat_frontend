@@ -20,10 +20,14 @@ type Chat = { id: string; title: string; messages: ChatMessage[]; sessionId?: st
 
 function useAssistant() {
   const [isThinking, setIsThinking] = React.useState(false);
-  const send = async (text: string, sessionId?: string): Promise<{ content: string; sessionId?: string }> => {
+  const send = async (text: string, sessionId?: string, attachmentUrl?: string): Promise<{ content: string; sessionId?: string }> => {
     setIsThinking(true);
     try {
-      const res = await sendChatMessage({ message: text, session_id: sessionId });
+      const res = await sendChatMessage({ 
+        message: text, 
+        session_id: sessionId,
+        attachment_url: attachmentUrl 
+      });
       return { content: res.message.content, sessionId: res.session_id };
     } finally {
       setIsThinking(false);
@@ -114,7 +118,7 @@ export default function ChatClient() {
 
   // new chat is created from sidebar/app shell
 
-  const onSend = async (value: string) => {
+  const onSend = async (value: string, attachmentUrl?: string) => {
     // Create user message with quoted content if replying
     const userMsg: ChatMessage = replyTo && replyTo.role === "assistant"
       ? {
@@ -137,7 +141,7 @@ export default function ChatClient() {
       const quoted = replyTo && replyTo.role === "assistant"
         ? `"""[ref:${replyTo.id}]\n${replyTo.content}\n"""\n\n${value}`
         : value;
-      const result = await send(quoted, prevSessionId);
+      const result = await send(quoted, prevSessionId, attachmentUrl);
       const aiMsg: ChatMessage = { id: crypto.randomUUID(), role: "assistant", content: result.content };
       const maybeTitle = !prevSessionId && result.sessionId ? deriveTitleFromReply(result.content) : undefined;
       setChats((prev) => prev.map((c) => {
@@ -329,7 +333,7 @@ export default function ChatClient() {
   return (
     <div className="w-full mx-auto grid min-h-0 flex-1 grid-rows-[1fr_auto] gap-2 sm:gap-4">
           <ScrollArea ref={pullToRefreshRef} className="min-h-0 h-full radius-md pull-to-refresh ios-scroll-fix overflow-hidden">
-            <div className="mx-auto flex max-w-4xl flex-col gap-3 sm:gap-4">
+            <div className="mx-auto flex max-w-4xl flex-col gap-3 sm:gap-4 pb-32 sm:pb-40">
               {active && active.messages.length === 0 ? (
                 <WelcomeMessage />
               ) : (
@@ -355,7 +359,7 @@ export default function ChatClient() {
             </div>
           </ScrollArea>
 
-          <div className="sticky bottom-0 mx-auto w-full max-w-4xl bg-background/95 backdrop-blur-md safe-area-inset-bottom p-3 sm:p-4">
+          <div className="sticky bottom-0 z-10 mx-auto w-full max-w-4xl bg-transparent backdrop-blur-md border-t-0 safe-area-inset-bottom p-0">
             <ChatInput
               ref={chatInputRef}
               onSend={onSend}
@@ -364,7 +368,7 @@ export default function ChatClient() {
               replyTo={replyTo?.role === "assistant" ? { id: replyTo.id, preview: toTwoLinePreview(replyTo.content) } : undefined}
               onCancelReply={() => setReplyTo(null)}
             />
-            <p className="mt-2 text-center text-caption-md text-muted-foreground">
+            <p className="mt-2.5 text-center text-caption-md text-muted-foreground/70 transition-opacity">
               Press Enter to send, Shift+Enter for newline
             </p>
           </div>

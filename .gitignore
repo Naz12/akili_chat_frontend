@@ -9,10 +9,10 @@
 !.yarn/plugins
 !.yarn/releases
 !.yarn/versions
-
+/cursor/
 # testing
 /coverage
-
+.cursor/
 # next.js
 /.next/
 /out/

@@ -8,6 +8,7 @@ import { cn } from "@/lib/utils";
 import { CodeBlock } from "@/components/CodeBlock";
 import { visit } from "unist-util-visit";
 import type { Root } from "mdast";
+import { Reply, Share2, Copy, ThumbsUp, ThumbsDown } from "lucide-react";
 
 type Role = "user" | "assistant";
 
@@ -110,6 +111,57 @@ export function ChatBubble({
   onReply?: (message: ChatMessage) => void;
 }) {
   const isUser = message.role === "user";
+  const [liked, setLiked] = React.useState(false);
+  const [disliked, setDisliked] = React.useState(false);
+  const [copied, setCopied] = React.useState(false);
+
+  const handleCopy = async () => {
+    try {
+      await navigator.clipboard.writeText(message.content);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2000);
+    } catch (err) {
+      // Fallback for older browsers
+      const textArea = document.createElement("textarea");
+      textArea.value = message.content;
+      document.body.appendChild(textArea);
+      textArea.select();
+      document.execCommand("copy");
+      document.body.removeChild(textArea);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2000);
+    }
+  };
+
+  const handleShare = async () => {
+    const url = `${window.location.origin}/chat?c=${message.id}`;
+    if (navigator.share) {
+      try {
+        await navigator.share({
+          title: "Chat message",
+          text: message.content,
+          url,
+        });
+      } catch (err) {
+        // User cancelled or error
+      }
+    } else {
+      // Fallback: copy to clipboard
+      await navigator.clipboard.writeText(url);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2000);
+    }
+  };
+
+  const handleLike = () => {
+    setLiked(!liked);
+    if (disliked) setDisliked(false);
+  };
+
+  const handleDislike = () => {
+    setDisliked(!disliked);
+    if (liked) setLiked(false);
+  };
 
   return (
     <div
@@ -174,15 +226,60 @@ export function ChatBubble({
           )}
         </div>
 
-        {/* Reply button (only assistant) */}
+        {/* Action buttons (only assistant) */}
         {!isUser && onReply ? (
-          <button
-            type="button"
-            onClick={() => onReply(message)}
-            className="text-caption-md text-muted-foreground hover:underline opacity-0 group-hover:opacity-100 transition-opacity"
-          >
-            Reply
-          </button>
+          <div className="flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
+            <button
+              type="button"
+              onClick={() => onReply(message)}
+              className="p-1.5 text-muted-foreground hover:text-foreground hover:bg-accent/50 rounded-md transition-colors"
+              title="Reply"
+            >
+              <Reply className="h-3.5 w-3.5" />
+            </button>
+            <button
+              type="button"
+              onClick={handleCopy}
+              className="p-1.5 text-muted-foreground hover:text-foreground hover:bg-accent/50 rounded-md transition-colors"
+              title={copied ? "Copied!" : "Copy"}
+            >
+              <Copy className="h-3.5 w-3.5" />
+            </button>
+            <button
+              type="button"
+              onClick={handleShare}
+              className="p-1.5 text-muted-foreground hover:text-foreground hover:bg-accent/50 rounded-md transition-colors"
+              title="Share"
+            >
+              <Share2 className="h-3.5 w-3.5" />
+            </button>
+            <button
+              type="button"
+              onClick={handleLike}
+              className={cn(
+                "p-1.5 rounded-md transition-colors",
+                liked
+                  ? "text-primary hover:text-primary/80 hover:bg-primary/10"
+                  : "text-muted-foreground hover:text-foreground hover:bg-accent/50"
+              )}
+              title="Like"
+            >
+              <ThumbsUp className="h-3.5 w-3.5" />
+            </button>
+            <button
+              type="button"
+              onClick={handleDislike}
+              className={cn(
+                "p-1.5 rounded-md transition-colors",
+                disliked
+                  ? "text-destructive hover:text-destructive/80 hover:bg-destructive/10"
+                  : "text-muted-foreground hover:text-foreground hover:bg-accent/50"
+              )}
+              title="Dislike"
+            >
+              <ThumbsDown className="h-3.5 w-3.5" />
+            </button>
+          </div>
         ) : null}
       </div>
     </div>
