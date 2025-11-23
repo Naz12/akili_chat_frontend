@@ -13,6 +13,7 @@ import { DeepLinkHandler } from "@/components/deep-link-handler";
 import { useBrowserNavigationHandler, useScrollRestoration } from "@/hooks/use-browser-navigation";
 import { usePathname } from "next/navigation";
 import { cn } from "@/lib/utils";
+import { useIsMobile } from "@/hooks/use-mobile";
 
 export function AppShell({ children }: { children: React.ReactNode }) {
   const router = useRouter();
@@ -22,7 +23,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const [hasAutoOpened, setHasAutoOpened] = React.useState(false);
   const [mounted, setMounted] = React.useState(false);
   const containerRef = React.useRef<HTMLDivElement>(null);
+  const prevPathnameRef = React.useRef<string>(pathname);
   const isProfilePage = pathname === '/profile';
+  const isMobile = useIsMobile();
 
   // Browser navigation handling
   useBrowserNavigationHandler({
@@ -46,13 +49,23 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     setMounted(true);
   }, []);
 
-  // Auto-open sidebar when user logs in
+  // Auto-open sidebar when user logs in (desktop only)
   React.useEffect(() => {
-    if (isLoggedIn && !hasAutoOpened && !isLoading && mounted) {
+    if (isLoggedIn && !hasAutoOpened && !isLoading && mounted && !isMobile) {
       setSidebarOpen(true);
       setHasAutoOpened(true);
     }
-  }, [isLoggedIn, hasAutoOpened, isLoading, mounted]);
+  }, [isLoggedIn, hasAutoOpened, isLoading, mounted, isMobile]);
+
+  // Close sidebar on mobile when navigating to profile page
+  React.useEffect(() => {
+    const prevPathname = prevPathnameRef.current;
+    // Only close if we just navigated TO the profile page (not already on it)
+    if (isProfilePage && prevPathname !== '/profile' && isMobile && sidebarOpen) {
+      setSidebarOpen(false);
+    }
+    prevPathnameRef.current = pathname;
+  }, [pathname, isMobile, sidebarOpen]);
 
   const handleNewChat = () => {
     // Generate a new chat ID and navigate to it

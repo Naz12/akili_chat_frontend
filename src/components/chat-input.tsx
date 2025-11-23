@@ -479,43 +479,62 @@ export const ChatInput = React.forwardRef<
           </Button>
 
           {/* 2. Textarea - Second */}
-          <Textarea
-            ref={textareaRef}
-            value={value}
-            onChange={(e) => setValue(e.target.value)}
-            onKeyDown={onKeyDown}
-            onFocus={() => setIsFocused(true)}
-            onBlur={() => setIsFocused(false)}
-            placeholder={placeholder ?? t.chat.sendMessagePlaceholder}
-            disabled={disabled || isSubmitting || isUploading || isListening}
-            className={cn(
-              "flex-1 resize-none shadow-none",
-              "px-4 py-3 sm:px-4 sm:py-2.5",
-              "text-responsive-base",
-              "bg-background/50",
-              "rounded-lg",
-              "!border-0 !border-none",
-              "placeholder:text-muted-foreground/60",
-              "focus:placeholder:text-muted-foreground/60",
-              "focus:!bg-background/50",
-              "focus:!border-0 focus:!border-none focus:!ring-0 focus:!ring-offset-0 focus:!outline-none focus:!shadow-none focus:!ring-offset-0",
-              "focus-visible:!border-0 focus-visible:!border-none focus-visible:!ring-0 focus-visible:!ring-offset-0 focus-visible:!outline-none focus-visible:!shadow-none focus-visible:!ring-offset-0",
-              "hover:!bg-background/50 hover:!border-0 hover:!border-none",
-              "disabled:opacity-50 disabled:cursor-not-allowed",
-              "mobile-focus keyboard-aware",
-              "text-base leading-relaxed",
-              "min-h-[48px]"
+          <div className="relative flex-1">
+            <Textarea
+              ref={textareaRef}
+              value={value}
+              onChange={(e) => setValue(e.target.value)}
+              onKeyDown={onKeyDown}
+              onFocus={() => setIsFocused(true)}
+              onBlur={() => setIsFocused(false)}
+              placeholder={placeholder ?? t.chat.sendMessagePlaceholder}
+              disabled={disabled || isSubmitting || isUploading || isListening}
+              className={cn(
+                "flex-1 resize-none shadow-none",
+                "px-4 py-3 sm:px-4 sm:py-2.5",
+                "text-responsive-base",
+                "bg-background/50",
+                "rounded-lg",
+                "!border-0 !border-none",
+                "placeholder:text-muted-foreground/60",
+                "focus:placeholder:text-muted-foreground/60",
+                "focus:!bg-background/50",
+                "focus:!border-0 focus:!border-none focus:!ring-0 focus:!ring-offset-0 focus:!outline-none focus:!shadow-none focus:!ring-offset-0",
+                "focus-visible:!border-0 focus-visible:!border-none focus-visible:!ring-0 focus-visible:!ring-offset-0 focus-visible:!outline-none focus-visible:!shadow-none focus-visible:!ring-offset-0",
+                "hover:!bg-background/50 hover:!border-0 hover:!border-none",
+                "disabled:opacity-50 disabled:cursor-not-allowed",
+                "mobile-focus keyboard-aware",
+                "text-base leading-relaxed",
+                "min-h-[48px]",
+                // Add padding-right to make room for character counter
+                value.trim() && "pr-16 sm:pr-20"
+              )}
+              rows={1}
+              style={{ 
+                transition: "height 0.2s ease-out",
+                border: "none !important",
+                borderWidth: "0 !important",
+                outline: "none !important",
+                boxShadow: "none !important",
+                "--tw-ring-width": "0 !important"
+              } as React.CSSProperties}
+            />
+            {/* Character counter - positioned inside textarea area */}
+            {value.trim() && (
+              <div className={cn(
+                "absolute bottom-2 right-2",
+                "text-caption-md text-muted-foreground/60",
+                "transition-all duration-200",
+                "pointer-events-none",
+                "font-medium",
+                "z-10",
+                value.length > 1800 && "text-warning/90",
+                value.length > 1950 && "text-destructive/90"
+              )}>
+                {value.length}/2000
+              </div>
             )}
-            rows={1}
-            style={{ 
-              transition: "height 0.2s ease-out",
-              border: "none !important",
-              borderWidth: "0 !important",
-              outline: "none !important",
-              boxShadow: "none !important",
-              "--tw-ring-width": "0 !important"
-            } as React.CSSProperties}
-          />
+          </div>
 
           {/* 3. Voice Input Button - Third */}
           {typeof window !== "undefined" && (window.SpeechRecognition || window.webkitSpeechRecognition) && (
@@ -616,21 +635,6 @@ export const ChatInput = React.forwardRef<
               )} />
             )}
           </Button>
-
-          {/* Character counter */}
-          {value.trim() && (
-            <div className={cn(
-              "absolute right-2",
-              "text-caption-md text-muted-foreground/60",
-              "transition-all duration-200",
-              "pointer-events-none",
-              "font-medium",
-              value.length > 1800 && "text-warning/90",
-              value.length > 1950 && "text-destructive/90"
-            )}>
-              {value.length}/2000
-            </div>
-          )}
         </div>
       </div>
     </div>

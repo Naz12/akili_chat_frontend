@@ -9,13 +9,14 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
 import { X, MoreVertical, Share2, Pencil, Trash, Search, Clock, MessageCircle, Copy, Download, Pin, Archive, Trash2, Plus } from "lucide-react";
-import { useRouter, useSearchParams } from "next/navigation";
+import { useRouter, useSearchParams, usePathname } from "next/navigation";
 import { getStoredUser, logout } from "@/lib/auth";
 import { deleteSession, renameSession, listChatSessions } from "@/lib/chat";
 import { useChatSessions } from "@/components/chat-sessions-provider";
 import { UserAvatar } from "@/components/user-avatar";
 import { useIsMac } from "@/hooks/use-keyboard-shortcuts";
 import { useI18n } from "@/lib/i18n/context";
+import { useIsMobile } from "@/hooks/use-mobile";
 
  
 
@@ -43,7 +44,9 @@ export function Sidebar({
   const [isSaving, setIsSaving] = React.useState(false);
   const [searchQuery, setSearchQuery] = React.useState<string>("");
   const isMac = useIsMac();
+  const isMobile = useIsMobile();
   const { t } = useI18n();
+  const menuRefs = React.useRef<Map<string, { menu: HTMLDivElement | null; button: HTMLButtonElement | null }>>(new Map());
 
   // Filter sessions based on search query
   const filteredSessions = React.useMemo(() => {
@@ -110,6 +113,39 @@ export function Sidebar({
     setUser(getStoredUser());
   }, []);
 
+  // Close menu when clicking outside
+  React.useEffect(() => {
+    if (!openMenuId) return;
+
+    const handleClickOutside = (event: MouseEvent) => {
+      const menuData = menuRefs.current.get(openMenuId);
+      if (!menuData) return;
+
+      const { menu, button } = menuData;
+      const target = event.target as Node;
+
+      // Check if click is outside both menu and button
+      if (
+        menu &&
+        button &&
+        !menu.contains(target) &&
+        !button.contains(target)
+      ) {
+        setOpenMenuId(null);
+      }
+    };
+
+    // Use setTimeout to avoid immediate closure when opening menu
+    const timeoutId = setTimeout(() => {
+      document.addEventListener('click', handleClickOutside);
+    }, 0);
+
+    return () => {
+      clearTimeout(timeoutId);
+      document.removeEventListener('click', handleClickOutside);
+    };
+  }, [openMenuId]);
+
   return (
     <>
       {/* Mobile overlay (render after mount to avoid SSR/CSR mismatch) */}
@@ -158,8 +194,24 @@ export function Sidebar({
               />
               <span className="text-heading-md">Akili</span>
             </div>
-            <Button variant="ghost" size="icon" onClick={onClose} aria-label="Close sidebar" className="md:hidden touch-target mobile-focus">
-              <X className="h-4 w-4" />
+            <Button 
+              variant="ghost" 
+              size="icon" 
+              onClick={onClose} 
+              aria-label="Close sidebar" 
+              className={cn(
+                "md:hidden touch-target mobile-focus",
+                "h-9 w-9 rounded-full",
+                "bg-background/80 dark:bg-background/60",
+                "border border-border/50 dark:border-border/30",
+                "hover:bg-accent hover:border-primary/40",
+                "hover:scale-110 active:scale-95",
+                "transition-all duration-200 ease-out",
+                "shadow-sm hover:shadow-md",
+                "group"
+              )}
+            >
+              <X className="h-4.5 w-4.5 text-muted-foreground group-hover:text-foreground transition-colors duration-200" />
             </Button>
           </div>
         </div>
@@ -256,6 +308,7 @@ export function Sidebar({
                     className={cn(
                       "group flex items-start justify-between gap-2 radius-lg px-3 py-2 text-body-sm interactive hover:elevation-sm transition-all duration-200 mobile-nav-item mobile-focus",
                       "hover:bg-accent hover:text-accent-foreground",
+                      "active:scale-[0.98]",
                       isActive && "bg-accent text-accent-foreground elevation-sm"
                     )}
                     onContextMenu={(e) => {
@@ -331,6 +384,10 @@ export function Sidebar({
                           className="min-w-0 flex-1"
                           onClick={() => {
                             setOpenMenuId(null);
+                            // Only close sidebar on mobile devices
+                            if (isMobile) {
+                              onClose();
+                            }
                           }}
                         >
                           <div className="flex items-center gap-2 min-w-0">
@@ -360,6 +417,13 @@ export function Sidebar({
                       </div>
                     )}
                     <Button
+                      ref={(el) => {
+                        if (el) {
+                          const menuData = menuRefs.current.get(c.id) || { menu: null, button: null };
+                          menuData.button = el;
+                          menuRefs.current.set(c.id, menuData);
+                        }
+                      }}
                       variant="ghost"
                       size="icon"
                       aria-label="More options"
@@ -375,7 +439,20 @@ export function Sidebar({
                   </div>
 
                   {openMenuId === c.id ? (
-                    <div className="absolute right-0 top-10 z-[100] w-44 card-polished elevation-xl animate-scale-in p-1 border-border">
+                    <div
+                      ref={(el) => {
+                        if (el) {
+                          const menuData = menuRefs.current.get(c.id) || { menu: null, button: null };
+                          menuData.menu = el;
+                          menuRefs.current.set(c.id, menuData);
+                        }
+                      }}
+                      className="absolute right-0 top-10 z-[100] w-44 card-polished elevation-xl animate-scale-in p-1 border-border"
+                      onClick={(e) => {
+                        // Prevent clicks inside menu from closing it
+                        e.stopPropagation();
+                      }}
+                    >
                       {/* Copy chat content */}
                       <button
                         className="flex w-full items-center gap-2 radius-sm px-2 py-2 text-left text-responsive-sm interactive hover:bg-primary-subtle focus-ring"
@@ -541,9 +618,11 @@ export function Sidebar({
 
 function ProfileFooter({ userName, userEmail }: { userName?: string | null; userEmail?: string | null }) {
   const router = useRouter();
+  const pathname = usePathname();
   const { t } = useI18n();
   const [showMenu, setShowMenu] = React.useState(false);
   const [isLoggingOut, setIsLoggingOut] = React.useState(false);
+  const isProfilePage = pathname === '/profile';
 
   const handleLogout = async () => {
     setIsLoggingOut(true);
@@ -576,7 +655,14 @@ function ProfileFooter({ userName, userEmail }: { userName?: string | null; user
   return (
     <div className="sticky bottom-0 z-10 -mx-4 border-t-0 bg-background/95 px-4 py-3 backdrop-blur-md elevation-sm">
       <div className="relative group">
-        <div className="flex items-center gap-3 radius-lg px-2 py-2 interactive hover:elevation-sm transition-all duration-200">
+        <div className={cn(
+          "flex items-center gap-3 radius-lg px-3 py-2 text-body-sm",
+          "interactive hover:elevation-sm transition-all duration-200",
+          "hover:bg-accent hover:text-accent-foreground",
+          "active:scale-[0.98]",
+          "mobile-nav-item mobile-focus",
+          isProfilePage && "bg-accent text-accent-foreground elevation-sm"
+        )}>
           <Link href="/profile" className="flex items-center gap-3 min-w-0 flex-1">
             <UserAvatar name={userName} size={28} />
             <div className="min-w-0">
