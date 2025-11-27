@@ -72,6 +72,7 @@ export default function ChatClient() {
   const router = useRouter();
   const [chats, setChats] = React.useState<Chat[]>([]);
   const [activeId, setActiveId] = React.useState<string | null>(null);
+  const [isLoadingMessages, setIsLoadingMessages] = React.useState(false);
   const { isThinking, send } = useAssistant();
   const { upsertSession } = useChatSessions();
   const [replyTo, setReplyTo] = React.useState<ChatMessage | null>(null);
@@ -226,6 +227,7 @@ export default function ChatClient() {
     const id = searchParams.get("c");
     if (!id) return;
     setActiveId(id);
+    setIsLoadingMessages(true);
     let cancelled = false;
     (async () => {
       try {
@@ -247,6 +249,7 @@ export default function ChatClient() {
           }
           return [{ id, title: "Chat", sessionId: id, messages: mapped }, ...prev];
         });
+        setIsLoadingMessages(false);
       } catch {
         // If 404 or error, create a new chat for this ID
         if (cancelled) return;
@@ -256,6 +259,7 @@ export default function ChatClient() {
           if (exists) return prev;
           return [newChat, ...prev];
         });
+        setIsLoadingMessages(false);
       }
     })();
     return () => { cancelled = true; };
@@ -300,6 +304,55 @@ export default function ChatClient() {
     );
   }
 
+  // Chat shimmer component
+  const ChatShimmer = () => {
+    return (
+      <div className="mx-auto flex max-w-4xl flex-col gap-3 sm:gap-4 pb-48 sm:pb-56 px-4 sm:px-6">
+        {/* AI message shimmer (left side) */}
+        <div className="flex w-full items-start gap-2 sm:gap-3 px-2 sm:px-4 py-2 justify-start">
+          <div className="group flex flex-col gap-1 w-full items-start">
+            <div className="w-[95%] sm:w-[90%] radius-2xl radius-bl-sm px-3 py-2.5 sm:px-4 sm:py-3.5 elevation-sm bg-card border border-border/50">
+              <Skeleton className="h-4 w-full mb-2 bg-muted/50" />
+              <Skeleton className="h-4 w-full mb-2 bg-muted/50" />
+              <Skeleton className="h-4 w-full mb-2 bg-muted/50" />
+              <Skeleton className="h-4 w-5/6 bg-muted/50" />
+            </div>
+          </div>
+        </div>
+
+        {/* User message shimmer (right side) */}
+        <div className="flex w-full items-start gap-2 sm:gap-3 px-2 sm:px-4 py-2 justify-end">
+          <div className="group flex flex-col gap-1 w-full items-end">
+            <div className="w-auto max-w-[85%] sm:max-w-[75%] radius-2xl radius-br-sm px-3 py-2 sm:px-4 sm:py-3 elevation-sm bg-white dark:bg-zinc-800 border border-gray-200 dark:border-zinc-700">
+              <Skeleton className="h-4 w-32 bg-muted/50" />
+            </div>
+          </div>
+        </div>
+
+        {/* AI message shimmer (left side) - second */}
+        <div className="flex w-full items-start gap-2 sm:gap-3 px-2 sm:px-4 py-2 justify-start">
+          <div className="group flex flex-col gap-1 w-full items-start">
+            <div className="w-[95%] sm:w-[90%] radius-2xl radius-bl-sm px-3 py-2.5 sm:px-4 sm:py-3.5 elevation-sm bg-card border border-border/50">
+              <Skeleton className="h-4 w-full mb-2 bg-muted/50" />
+              <Skeleton className="h-4 w-full mb-2 bg-muted/50" />
+              <Skeleton className="h-4 w-full mb-2 bg-muted/50" />
+              <Skeleton className="h-4 w-4/5 bg-muted/50" />
+            </div>
+          </div>
+        </div>
+
+        {/* User message shimmer (right side) - second */}
+        <div className="flex w-full items-start gap-2 sm:gap-3 px-2 sm:px-4 py-2 justify-end">
+          <div className="group flex flex-col gap-1 w-full items-end">
+            <div className="w-auto max-w-[85%] sm:max-w-[75%] radius-2xl radius-br-sm px-3 py-2 sm:px-4 sm:py-3 elevation-sm bg-white dark:bg-zinc-800 border border-gray-200 dark:border-zinc-700">
+              <Skeleton className="h-4 w-40 bg-muted/50" />
+            </div>
+          </div>
+        </div>
+      </div>
+    );
+  };
+
   // Welcome message component
   const WelcomeMessage = () => {
     if (!user?.name) return null;
@@ -333,9 +386,13 @@ export default function ChatClient() {
   };
 
   return (
-    <div className="w-full mx-auto grid min-h-0 flex-1 grid-rows-[1fr_auto] gap-2 sm:gap-4">
-          <ScrollArea ref={pullToRefreshRef} className="min-h-0 h-full radius-md pull-to-refresh ios-scroll-fix overflow-hidden">
-            <div className="mx-auto flex max-w-4xl flex-col gap-3 sm:gap-4 pb-32 sm:pb-40">
+    <div className="w-full mx-auto flex flex-col min-h-0 flex-1">
+      <div className="flex-1 min-h-0 overflow-hidden relative">
+        <ScrollArea ref={pullToRefreshRef} className="h-full w-full radius-md pull-to-refresh ios-scroll-fix">
+          {isLoadingMessages ? (
+            <ChatShimmer />
+          ) : (
+            <div className="mx-auto flex max-w-4xl flex-col gap-3 sm:gap-4 pb-48 sm:pb-56 px-4 sm:px-6">
               {active && active.messages.length === 0 ? (
                 <WelcomeMessage />
               ) : (
@@ -359,21 +416,25 @@ export default function ChatClient() {
               )}
               <div ref={messagesEndRef} />
             </div>
-          </ScrollArea>
+          )}
+        </ScrollArea>
+      </div>
 
-          <div className="sticky bottom-0 z-10 mx-auto w-full max-w-4xl bg-transparent backdrop-blur-md border-t-0 safe-area-inset-bottom p-0">
-            <ChatInput
-              ref={chatInputRef}
-              onSend={onSend}
-              disabled={isThinking || !active}
-              placeholder={active && active.messages.length === 0 ? "What's on your mind today?" : undefined}
-              replyTo={replyTo?.role === "assistant" ? { id: replyTo.id, preview: toTwoLinePreview(replyTo.content) } : undefined}
-              onCancelReply={() => setReplyTo(null)}
-            />
-            <p className="mt-2.5 text-center text-caption-md text-muted-foreground/70 transition-opacity">
-              {t.chat.pressEnterToSend}
-            </p>
-          </div>
+      <div className="sticky bottom-0 z-40 w-full bg-background/95 backdrop-blur-md safe-area-inset-bottom">
+        <div className="mx-auto w-full max-w-4xl px-4 sm:px-6 pb-2 sm:pb-4">
+          <ChatInput
+            ref={chatInputRef}
+            onSend={onSend}
+            disabled={isThinking || !active}
+            placeholder={active && active.messages.length === 0 ? "What's on your mind today?" : undefined}
+            replyTo={replyTo?.role === "assistant" ? { id: replyTo.id, preview: toTwoLinePreview(replyTo.content) } : undefined}
+            onCancelReply={() => setReplyTo(null)}
+          />
+          <p className="mt-2.5 mb-2 text-center text-caption-md text-muted-foreground/70 transition-opacity">
+            {t.chat.pressEnterToSend}
+          </p>
+        </div>
+      </div>
     </div>
   );
 }

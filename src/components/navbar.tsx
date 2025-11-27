@@ -40,6 +40,13 @@ export function Navbar({ onToggleSidebar, sidebarOpen }: { onToggleSidebar?: () 
   
   const activeChatTitle = activeChat?.title;
   const hasMessages = activeChat?.messages && activeChat.messages.length > 0;
+
+  // Helper function to capitalize first character
+  const capitalizeTitle = (title: string | null | undefined) => {
+    if (!title) return "";
+    if (title.length === 0) return title;
+    return title.charAt(0).toUpperCase() + title.slice(1);
+  };
   
   // Initialize editing title when chat changes
   React.useEffect(() => {
@@ -184,7 +191,7 @@ export function Navbar({ onToggleSidebar, sidebarOpen }: { onToggleSidebar?: () 
                 className="text-heading-sm text-foreground truncate max-w-[200px] md:max-w-[300px] hover:text-primary transition-colors cursor-pointer px-2 py-1 rounded hover:bg-accent/50"
                 title="Click to edit chat name"
               >
-                {activeChatTitle}
+                {capitalizeTitle(activeChatTitle)}
               </button>
             )}
           </div>

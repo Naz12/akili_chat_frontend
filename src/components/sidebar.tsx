@@ -94,6 +94,13 @@ export function Sidebar({
     return diffHours < 24;
   };
 
+  // Helper function to capitalize first character of chat title
+  const capitalizeTitle = (title: string | null | undefined) => {
+    if (!title) return "";
+    if (title.length === 0) return title;
+    return title.charAt(0).toUpperCase() + title.slice(1);
+  };
+
 
   React.useEffect(() => {
     const handler = (e: KeyboardEvent) => {
@@ -162,12 +169,12 @@ export function Sidebar({
       <aside
         className={cn(
           // shared
-          "z-50 flex flex-col overflow-y-auto overflow-x-hidden sidebar-polished transition-all duration-200 ease-in-out swipeable safe-area-inset-all ios-scroll-fix",
-          // mobile: overlay slide in/out
-          "fixed inset-y-0 left-0 w-[85vw] max-w-[95vw]",
+          "flex flex-col overflow-y-auto overflow-x-hidden sidebar-polished transition-all duration-200 ease-in-out swipeable safe-area-inset-all ios-scroll-fix",
+          // mobile: overlay slide in/out with higher z-index
+          "fixed inset-y-0 left-0 w-[85vw] max-w-[95vw] z-[60]",
           open ? "translate-x-0" : "-translate-x-full",
           // desktop: push layout with width transition (10% smaller: 288px -> 260px, 320px -> 288px)
-          "md:relative md:inset-auto md:h-screen md:translate-x-0",
+          "md:relative md:inset-auto md:h-screen md:translate-x-0 md:z-auto",
           open ? "md:w-[260px] lg:w-[288px]" : "md:w-0",
           className
         )}
@@ -192,7 +199,7 @@ export function Sidebar({
                 className="hidden dark:block rounded"
                 priority
               />
-              <span className="text-heading-md">Akili</span>
+              <span className="text-heading-md leading-snug">Akili</span>
             </div>
             <Button 
               variant="ghost" 
@@ -278,15 +285,15 @@ export function Sidebar({
           
           {/* Search results indicator */}
           {searchQuery.trim() && (
-            <div className="mt-2 text-responsive-xs text-muted-foreground">
+            <div className="mt-2.5 text-caption-md text-muted-foreground leading-snug">
               {filteredSessions.length} of {sessions.length} chats
             </div>
           )}
         </div>
 
         {/* Section 3: Chats (scrollable) */}
-        <nav className="space-y-1 flex-1 overflow-y-auto pt-3">
-          <p className="mb-2 px-2 text-label-sm uppercase text-muted-foreground">{t.sidebar.chats}</p>
+        <nav className="space-y-1.5 flex-1 overflow-y-auto pt-4">
+          <p className="mb-3 px-2 text-label-md uppercase text-muted-foreground tracking-wide">{t.sidebar.chats}</p>
           {loading ? (
             <div className="space-y-1 px-2">
               {Array.from({ length: 6 }).map((_, i) => (
@@ -296,9 +303,9 @@ export function Sidebar({
               ))}
             </div>
           ) : sessions.length === 0 ? (
-            <p className="text-body-sm text-muted-foreground px-2">{t.sidebar.noChats}</p>
+            <p className="text-body-md text-muted-foreground px-2 leading-relaxed">{t.sidebar.noChats}</p>
           ) : filteredSessions.length === 0 && searchQuery.trim() ? (
-            <p className="text-body-sm text-muted-foreground px-2">{t.sidebar.noChatsMatch}</p>
+            <p className="text-body-md text-muted-foreground px-2 leading-relaxed">{t.sidebar.noChatsMatch}</p>
           ) : (
             filteredSessions.map((c) => {
               const isActive = c.id === activeId;
@@ -306,7 +313,7 @@ export function Sidebar({
                 <div key={c.id} className="relative">
                   <div
                     className={cn(
-                      "group flex items-start justify-between gap-2 radius-lg px-3 py-2 text-body-sm interactive hover:elevation-sm transition-all duration-200 mobile-nav-item mobile-focus",
+                      "group flex items-start justify-between gap-2 radius-lg px-3 py-2.5 text-body-md leading-relaxed interactive hover:elevation-sm transition-all duration-200 mobile-nav-item mobile-focus",
                       "hover:bg-accent hover:text-accent-foreground",
                       "active:scale-[0.98]",
                       isActive && "bg-accent text-accent-foreground elevation-sm"
@@ -402,11 +409,11 @@ export function Sidebar({
                             )}
                             
                             {/* Chat title */}
-                            <span className="truncate flex-1">{c.title}</span>
+                            <span className="truncate flex-1 font-medium">{capitalizeTitle(c.title)}</span>
                           </div>
                           
                           {/* Time indicator */}
-                          <div className="flex items-center gap-1 mt-0.5 text-responsive-xs text-muted-foreground">
+                          <div className="flex items-center gap-1 mt-1 text-caption-md text-muted-foreground leading-snug">
                             <Clock className="h-3 w-3" />
                             <span>{formatRelativeTime(new Date(c.created_at))}</span>
                             {c.messages && (
@@ -656,7 +663,7 @@ function ProfileFooter({ userName, userEmail }: { userName?: string | null; user
     <div className="sticky bottom-0 z-10 -mx-4 border-t-0 bg-background/95 px-4 py-3 backdrop-blur-md elevation-sm">
       <div className="relative group">
         <div className={cn(
-          "flex items-center gap-3 radius-lg px-3 py-2 text-body-sm",
+          "flex items-center gap-3 radius-lg px-3 py-2.5 text-body-md leading-relaxed",
           "interactive hover:elevation-sm transition-all duration-200",
           "hover:bg-accent hover:text-accent-foreground",
           "active:scale-[0.98]",
@@ -666,8 +673,8 @@ function ProfileFooter({ userName, userEmail }: { userName?: string | null; user
           <Link href="/profile" className="flex items-center gap-3 min-w-0 flex-1">
             <UserAvatar name={userName} size={28} />
             <div className="min-w-0">
-              <div className="truncate text-body-sm font-medium">{userName}</div>
-              <div className="truncate text-caption-md text-muted-foreground">{userEmail}</div>
+              <div className="truncate text-body-md font-medium leading-relaxed">{userName}</div>
+              <div className="truncate text-caption-md text-muted-foreground leading-snug mt-0.5">{userEmail}</div>
             </div>
           </Link>
           <Button
