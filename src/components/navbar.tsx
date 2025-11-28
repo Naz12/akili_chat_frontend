@@ -12,6 +12,8 @@ import { useIsMac } from "@/hooks/use-keyboard-shortcuts";
 import { ChatSessionsContext } from "@/components/chat-sessions-provider";
 import { renameSession } from "@/lib/chat";
 import { Input } from "@/components/ui/input";
+import { ShareSessionModal } from "@/components/share-session-modal";
+import { NotificationsDropdown } from "@/components/notifications-dropdown";
  
 
 export function Navbar({ onToggleSidebar, sidebarOpen }: { onToggleSidebar?: () => void; sidebarOpen?: boolean }) {
@@ -30,7 +32,7 @@ export function Navbar({ onToggleSidebar, sidebarOpen }: { onToggleSidebar?: () 
   const [isEditingTitle, setIsEditingTitle] = React.useState(false);
   const [editingTitle, setEditingTitle] = React.useState("");
   const [isSaving, setIsSaving] = React.useState(false);
-  const [isSharing, setIsSharing] = React.useState(false);
+  const [isShareModalOpen, setIsShareModalOpen] = React.useState(false);
   
   // Get active chat title
   const activeChat = React.useMemo(() => {
@@ -80,34 +82,10 @@ export function Navbar({ onToggleSidebar, sidebarOpen }: { onToggleSidebar?: () 
     }
   }, [activeChatId, editingTitle, activeChatTitle, activeChat, upsertSession, isSaving]);
   
-  const handleShareChat = React.useCallback(async () => {
-    if (!activeChatId || isSharing) return;
-    
-    setIsSharing(true);
-    try {
-      const url = `${window.location.origin}/chat?c=${activeChatId}`;
-      
-      if (navigator.share) {
-        try {
-          await navigator.share({
-            title: activeChatTitle || "Chat",
-            text: `Check out this chat: ${activeChatTitle || "Chat"}`,
-            url,
-          });
-        } catch (err) {
-          // User cancelled or error - fallback to copy
-          await navigator.clipboard.writeText(url);
-        }
-      } else {
-        // Fallback: copy to clipboard
-        await navigator.clipboard.writeText(url);
-      }
-    } catch (err) {
-      console.error("Failed to share chat:", err);
-    } finally {
-      setIsSharing(false);
-    }
-  }, [activeChatId, activeChatTitle, isSharing]);
+  const handleShareChat = React.useCallback(() => {
+    if (!activeChatId) return;
+    setIsShareModalOpen(true);
+  }, [activeChatId]);
   return (
     <header className="sticky top-0 z-40 w-full nav-polished safe-area-inset-top border-b-0">
       <div className="container-mobile mx-auto flex mobile-header-height items-center mobile-gap">
@@ -210,6 +188,9 @@ export function Navbar({ onToggleSidebar, sidebarOpen }: { onToggleSidebar?: () 
               </>
             ) : (
               <>
+                {/* Notifications */}
+                <NotificationsDropdown />
+
                 {/* Share chat button - only show when there's an active chat with at least one message */}
                 {activeChatId && hasMessages && (
                   <TooltipProvider>
@@ -219,7 +200,6 @@ export function Navbar({ onToggleSidebar, sidebarOpen }: { onToggleSidebar?: () 
                           variant="ghost"
                           size="icon"
                           onClick={handleShareChat}
-                          disabled={isSharing}
                           className="interactive-button radius-lg touch-target mobile-focus"
                           aria-label="Share chat"
                         >
@@ -237,6 +217,19 @@ export function Navbar({ onToggleSidebar, sidebarOpen }: { onToggleSidebar?: () 
           )}
         </div>
       </div>
+
+      {/* Share Session Modal */}
+      {activeChatId && (
+        <ShareSessionModal
+          open={isShareModalOpen}
+          onClose={() => setIsShareModalOpen(false)}
+          sessionId={activeChatId}
+          sessionTitle={activeChatTitle || undefined}
+          onSuccess={() => {
+            // Optionally refresh sessions or show success message
+          }}
+        />
+      )}
     </header>
   );
 }

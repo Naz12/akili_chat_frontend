@@ -201,10 +201,48 @@ export default function ChatClient() {
       }));
       setReplyTo(null);
       if (!prevSessionId && result.sessionId) {
-        setActiveId(result.sessionId);
-        try { router.replace(`/chat?c=${result.sessionId}`); } catch {}
         const title = deriveTitleFromReply(result.content);
-        upsertSession({ id: result.sessionId, title, created_at: new Date().toISOString() });
+        // Include messages so navbar can show share button and title edit
+        // We know we have userMsg and aiMsg, so include both
+        const sessionData = { 
+          id: result.sessionId, 
+          title, 
+          created_at: new Date().toISOString(),
+          messages: [userMsg, aiMsg].map((m) => ({
+            id: String(m.id),
+            role: m.role,
+            content: m.content,
+            created_at: new Date().toISOString()
+          }))
+        };
+        
+        // Update session in context first
+        upsertSession(sessionData);
+        
+        // Then update URL and active ID
+        setActiveId(result.sessionId);
+        try { 
+          router.replace(`/chat?c=${result.sessionId}`);
+        } catch {}
+      } else if (result.sessionId) {
+        // Update existing session with new messages
+        // Get the current chat state (which already has userMsg added)
+        const currentChat = chats.find((c) => c.id === activeId);
+        if (currentChat) {
+          // Include all existing messages plus the new AI message
+          const allMessages = [...currentChat.messages, aiMsg];
+          upsertSession({
+            id: result.sessionId,
+            title: currentChat.title,
+            created_at: currentChat.created_at || new Date().toISOString(),
+            messages: allMessages.map((m) => ({
+              id: String(m.id),
+              role: m.role,
+              content: m.content,
+              created_at: new Date().toISOString()
+            }))
+          });
+        }
       }
     } catch (err: unknown) {
       let message = "Failed to get response.";
@@ -275,6 +313,17 @@ export default function ChatClient() {
   React.useEffect(() => {
     const id = searchParams.get("c");
     if (!id) return;
+    
+    // Don't reload if we already have this chat loaded and it has messages
+    const existingChat = chats.find((c) => c.id === id);
+    if (existingChat && existingChat.messages.length > 0) {
+      // If it has messages and sessionId matches (or sessionId is not set yet but we have messages locally)
+      if (existingChat.sessionId === id || (!existingChat.sessionId && existingChat.messages.length > 0)) {
+        setActiveId(id);
+        return;
+      }
+    }
+    
     setActiveId(id);
     setIsLoadingMessages(true);
     let cancelled = false;
@@ -299,9 +348,16 @@ export default function ChatClient() {
           return [{ id, title: "Chat", sessionId: id, messages: mapped }, ...prev];
         });
         setIsLoadingMessages(false);
-      } catch {
-        // If 404 or error, create a new chat for this ID
+      } catch (error) {
+        // If 404 or error, check if we have it in local state (newly created session)
         if (cancelled) return;
+        const localChat = chats.find((c) => c.id === id);
+        if (localChat && localChat.messages.length > 0) {
+          // We have it locally, don't create a new empty chat
+          setIsLoadingMessages(false);
+          return;
+        }
+        // Only create empty chat if we really don't have it
         const newChat: Chat = { id, title: "New Chat", messages: [] };
         setChats((prev) => {
           const exists = prev.find((c) => c.id === id);
@@ -312,7 +368,7 @@ export default function ChatClient() {
       }
     })();
     return () => { cancelled = true; };
-  }, [searchParams]);
+  }, [searchParams]); // Removed chats from dependencies to prevent re-fetching when chats update
 
   const messagesEndRef = React.useRef<HTMLDivElement | null>(null);
   const didMountRef = React.useRef(false);

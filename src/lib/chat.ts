@@ -145,4 +145,221 @@ export async function getOptimizationRecommendations(): Promise<OptimizationReco
   return response.data;
 }
 
+// Chat Session Sharing APIs
+export interface ShareUser {
+  id: number;
+  name: string;
+  email: string;
+}
+
+export interface ChatSessionShare {
+  id: number;
+  shared_by_user_id: number;
+  shared_to_user_id: number;
+  original_chat_session_id: string;
+  duplicated_chat_session_id: string | null;
+  status: "pending" | "accepted" | "declined";
+  message: string | null;
+  created_at: string;
+  updated_at: string;
+  shared_by?: ShareUser;
+  shared_to?: ShareUser;
+  original_session?: {
+    id: string;
+    title: string;
+    user_id: number;
+    created_at?: string;
+  };
+  duplicated_session?: {
+    id: string;
+    title: string;
+    user_id: number;
+    created_at?: string;
+  };
+}
+
+export interface ShareSessionRequest {
+  email?: string;
+  user_id?: number;
+  message?: string;
+}
+
+export interface ShareSessionResponse {
+  message: string;
+  share: ChatSessionShare;
+}
+
+export async function shareChatSession(sessionId: string, payload: ShareSessionRequest): Promise<ShareSessionResponse> {
+  const user = getStoredUser();
+  const region = user?.region || "local";
+  return apiFetch<ShareSessionResponse, ShareSessionRequest>(`/${region}/chat/sessions/${sessionId}/share`, {
+    method: "POST",
+    body: payload,
+  });
+}
+
+export interface AcceptShareResponse {
+  message: string;
+  share: ChatSessionShare;
+  session_id: string;
+  session: {
+    id: string;
+    title: string;
+    user_id: number;
+    created_at: string;
+    updated_at: string;
+  };
+}
+
+export async function acceptChatShare(shareId: number): Promise<AcceptShareResponse> {
+  const user = getStoredUser();
+  const region = user?.region || "local";
+  return apiFetch<AcceptShareResponse>(`/${region}/chat/shares/${shareId}/accept`, {
+    method: "POST",
+  });
+}
+
+export interface DeclineShareResponse {
+  message: string;
+  share: ChatSessionShare;
+}
+
+export async function declineChatShare(shareId: number): Promise<DeclineShareResponse> {
+  const user = getStoredUser();
+  const region = user?.region || "local";
+  return apiFetch<DeclineShareResponse>(`/${region}/chat/shares/${shareId}/decline`, {
+    method: "POST",
+  });
+}
+
+export interface GetSharesResponse {
+  shares: ChatSessionShare[];
+}
+
+export async function getIncomingShares(): Promise<ChatSessionShare[]> {
+  const user = getStoredUser();
+  const region = user?.region || "local";
+  const response = await apiFetch<GetSharesResponse>(`/${region}/chat/shares/incoming`, { method: "GET" });
+  return response.shares;
+}
+
+export async function getOutgoingShares(): Promise<ChatSessionShare[]> {
+  const user = getStoredUser();
+  const region = user?.region || "local";
+  const response = await apiFetch<GetSharesResponse>(`/${region}/chat/shares/outgoing`, { method: "GET" });
+  return response.shares;
+}
+
+export interface GetShareResponse {
+  share: ChatSessionShare;
+}
+
+export async function getShare(shareId: number): Promise<ChatSessionShare> {
+  const user = getStoredUser();
+  const region = user?.region || "local";
+  const response = await apiFetch<GetShareResponse>(`/${region}/chat/shares/${shareId}`, { method: "GET" });
+  return response.share;
+}
+
+// Notifications APIs
+export interface Notification {
+  id: string;
+  type: string;
+  notifiable_type: string;
+  notifiable_id: number;
+  data: string | {
+    title: string;
+    message: string;
+    type: string;
+    [key: string]: any;
+  };
+  read_at: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface ParsedNotification extends Omit<Notification, 'data'> {
+  data: {
+    title: string;
+    message: string;
+    type: string;
+    [key: string]: any;
+  };
+}
+
+export async function getNotifications(): Promise<ParsedNotification[]> {
+  const user = getStoredUser();
+  const region = user?.region || "local";
+  const notifications = await apiFetch<Notification[]>(`/${region}/notifications`, { method: "GET" });
+  
+  // Parse data field if it's a string
+  return notifications.map((notification) => {
+    let parsedData: any;
+    if (typeof notification.data === 'string') {
+      try {
+        parsedData = JSON.parse(notification.data);
+      } catch (e) {
+        console.error('Failed to parse notification data:', e);
+        parsedData = { title: 'Notification', message: 'Unable to parse notification data', type: 'unknown' };
+      }
+    } else {
+      parsedData = notification.data;
+    }
+    
+    return {
+      ...notification,
+      data: parsedData,
+    } as ParsedNotification;
+  });
+}
+
+export interface MarkAllReadResponse {
+  status: string;
+}
+
+export async function markAllNotificationsAsRead(): Promise<MarkAllReadResponse> {
+  const user = getStoredUser();
+  const region = user?.region || "local";
+  return apiFetch<MarkAllReadResponse>(`/${region}/notifications/read`, {
+    method: "POST",
+  });
+}
+
+export interface MarkNotificationReadResponse {
+  status: string;
+  notification: ParsedNotification;
+}
+
+export async function markNotificationAsRead(notificationId: string): Promise<MarkNotificationReadResponse> {
+  const user = getStoredUser();
+  const region = user?.region || "local";
+  const response = await apiFetch<{
+    status: string;
+    notification: Notification;
+  }>(`/${region}/notifications/${notificationId}/read`, {
+    method: "POST",
+  });
+  
+  // Parse the notification data if it's a string
+  let parsedData: any;
+  if (typeof response.notification.data === 'string') {
+    try {
+      parsedData = JSON.parse(response.notification.data);
+    } catch (e) {
+      console.error('Failed to parse notification data:', e);
+      parsedData = { title: 'Notification', message: 'Unable to parse notification data', type: 'unknown' };
+    }
+  } else {
+    parsedData = response.notification.data;
+  }
+  
+  return {
+    status: response.status,
+    notification: {
+      ...response.notification,
+      data: parsedData,
+    } as ParsedNotification,
+  };
+}
+
 
