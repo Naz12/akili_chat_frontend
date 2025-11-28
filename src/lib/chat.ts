@@ -12,6 +12,30 @@ export interface ChatMessageResponse {
     role: "assistant" | "user";
     content: string;
   };
+  // Genius-mode features
+  workflow?: {
+    type: string;
+    steps: number;
+    total_time: string;
+  };
+  trace?: Array<{
+    service: string;
+    action: string;
+    duration?: string;
+    [key: string]: any;
+  }>;
+  suggestions?: Array<{
+    type: string;
+    icon: string;
+    text: string;
+    action: string;
+  }>;
+  intent?: {
+    intent: string;
+    confidence: number;
+    reasoning?: string;
+  };
+  orchestration_time?: string;
 }
 
 export async function sendChatMessage(payload: ChatMessagePayload): Promise<ChatMessageResponse> {
@@ -86,6 +110,39 @@ export async function deleteSession(sessionId: string): Promise<{ message: strin
   const user = getStoredUser();
   const region = user?.region || "local";
   return apiFetch<{ message: string }>(`/${region}/chat/sessions/${sessionId}`, { method: "DELETE" });
+}
+
+// Workflow Insights & Optimization APIs
+export interface WorkflowSummary {
+  period: string;
+  total_workflows: number;
+  cache_hit_rate: string;
+  avg_duration: string;
+  total_cost: string;
+  slow_workflows: number;
+  top_workflows: Array<{ type: string; count: number }>;
+}
+
+export interface OptimizationRecommendation {
+  type: "performance" | "cost" | "optimization";
+  priority: "high" | "medium" | "low";
+  message: string;
+  suggestion?: string;
+  potential_savings?: string;
+  stats?: any;
+}
+
+export async function getWorkflowSummary(days: number = 7): Promise<WorkflowSummary> {
+  const user = getStoredUser();
+  const region = user?.region || "local";
+  return apiFetch<WorkflowSummary>(`/${region}/insights/summary?days=${days}`, { method: "GET" });
+}
+
+export async function getOptimizationRecommendations(): Promise<OptimizationRecommendation[]> {
+  const user = getStoredUser();
+  const region = user?.region || "local";
+  const response = await apiFetch<{ data: OptimizationRecommendation[]; count: number }>(`/${region}/insights/recommendations`, { method: "GET" });
+  return response.data;
 }
 
 

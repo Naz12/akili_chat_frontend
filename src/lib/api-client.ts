@@ -130,7 +130,8 @@ async function refreshAccessToken(): Promise<boolean> {
     );
     saveTokens({ access_token: res.access_token, refresh_token: res.refresh_token });
     return true;
-  } catch {
+  } catch (error) {
+    // Silently handle refresh token failures - this is expected when tokens expire
     clearTokens();
     return false;
   }
@@ -163,7 +164,31 @@ export async function apiFetch<TResponse = unknown, TBody = unknown>(
     (fetchOptions as RequestInit).body = bodyInit;
   }
 
-  const res = await fetch(buildApiUrl(path), fetchOptions);
+  const apiUrl = buildApiUrl(path);
+  
+  let res: Response;
+  try {
+    res = await fetch(apiUrl, fetchOptions);
+  } catch (error) {
+    // Handle network errors (CORS, connection failures, etc.)
+    if (error instanceof TypeError && error.message.includes("fetch")) {
+      const isCorsError = error.message.includes("CORS") || 
+                         error.message.includes("Failed to fetch") ||
+                         error.message.includes("NetworkError");
+      
+      if (isCorsError) {
+        throw new Error(
+          `CORS error: The API server at ${new URL(apiUrl).origin} is not allowing requests from ${isBrowser() ? window.location.origin : "this origin"}. Please contact the administrator to configure CORS headers.`
+        );
+      }
+      
+      throw new Error(
+        `Network error: Unable to connect to ${new URL(apiUrl).origin}. Please check your internet connection and try again.`
+      );
+    }
+    throw error;
+  }
+
   const contentType = res.headers.get("content-type") || "";
 
   if (!res.ok) {
@@ -172,6 +197,8 @@ export async function apiFetch<TResponse = unknown, TBody = unknown>(
       if (refreshed) {
         return apiFetch<TResponse, TBody>(path, { ...options, _isRetry: true });
       }
+      // If refresh failed and this is not a login endpoint, clear tokens and let the error propagate
+      // Login endpoints should not use auth: true, so this won't affect them
     }
 
     let errorDetail: unknown = undefined;
@@ -181,6 +208,12 @@ export async function apiFetch<TResponse = unknown, TBody = unknown>(
       // ignore
     }
     const message = extractErrorMessage(errorDetail, res.statusText);
+    
+    // Don't throw errors for 401 on login endpoint - let the login function handle it
+    if (res.status === 401 && path.includes("/login") && !auth) {
+      throw new Error(message || "Invalid email or password");
+    }
+    
     throw new Error(message || `Request failed with status ${res.status}`);
   }
 

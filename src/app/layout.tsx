@@ -6,6 +6,7 @@ import { AuthProvider } from "@/components/auth-provider";
 import { NavigationProvider } from "@/hooks/use-navigation";
 import { ConditionalLayout } from "@/components/conditional-layout";
 import { I18nProvider } from "@/lib/i18n/context";
+import { GlobalErrorHandler } from "@/components/global-error-handler";
 
 const geistSans = Geist({
   variable: "--font-geist-sans",
@@ -51,6 +52,7 @@ export default function RootLayout({
   return (
     <html lang="en" suppressHydrationWarning>
       <body className={`${geistSans.variable} ${geistMono.variable} antialiased mobile-full-height safe-area-inset-all`}>
+        <GlobalErrorHandler />
         <I18nProvider>
           <ThemeProvider>
             <AuthProvider>

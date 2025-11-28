@@ -3,6 +3,7 @@
 import * as React from "react";
  
 import { ChatBubble, type ChatMessage } from "@/components/chat-bubble";
+import { SuggestionPills } from "@/components/suggestion-pills";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ChatInput } from "@/components/chat-input";
 import { ScrollArea } from "@/components/ui/scroll-area";
@@ -17,11 +18,34 @@ import { useChatURLState, useBrowserNavigation } from "@/hooks/use-url-state";
 import { useNavigation } from "@/hooks/use-navigation";
 import { useI18n } from "@/lib/i18n/context";
 
-type Chat = { id: string; title: string; messages: ChatMessage[]; sessionId?: string };
+type Chat = { 
+  id: string; 
+  title: string; 
+  messages: ChatMessage[]; 
+  sessionId?: string;
+  // Genius-mode metadata
+  lastWorkflow?: {
+    type: string;
+    steps: number;
+    total_time: string;
+  };
+  lastSuggestions?: Array<{
+    type: string;
+    icon: string;
+    text: string;
+    action: string;
+  }>;
+};
 
 function useAssistant() {
   const [isThinking, setIsThinking] = React.useState(false);
-  const send = async (text: string, sessionId?: string, attachmentUrl?: string): Promise<{ content: string; sessionId?: string }> => {
+  const send = async (text: string, sessionId?: string, attachmentUrl?: string): Promise<{ 
+    content: string; 
+    sessionId?: string;
+    workflow?: any;
+    suggestions?: any[];
+    trace?: any[];
+  }> => {
     setIsThinking(true);
     try {
       const res = await sendChatMessage({ 
@@ -29,7 +53,13 @@ function useAssistant() {
         session_id: sessionId,
         attachment_url: attachmentUrl 
       });
-      return { content: res.message.content, sessionId: res.session_id };
+      return { 
+        content: res.message.content, 
+        sessionId: res.session_id,
+        workflow: res.workflow,
+        suggestions: res.suggestions,
+        trace: res.trace
+      };
     } finally {
       setIsThinking(false);
     }
@@ -147,6 +177,13 @@ export default function ChatClient() {
       const result = await send(quoted, prevSessionId, attachmentUrl);
       const aiMsg: ChatMessage = { id: crypto.randomUUID(), role: "assistant", content: result.content };
       const maybeTitle = !prevSessionId && result.sessionId ? deriveTitleFromReply(result.content) : undefined;
+      
+      // Store genius-mode metadata
+      const geniusMetadata = {
+        lastWorkflow: result.workflow,
+        lastSuggestions: result.suggestions
+      };
+      
       setChats((prev) => prev.map((c) => {
         if (c.id !== activeId) return c;
         const newSessionId = result.sessionId ?? c.sessionId;
@@ -155,6 +192,7 @@ export default function ChatClient() {
           sessionId: newSessionId,
           title: maybeTitle ? maybeTitle : c.title,
           messages: [...c.messages, aiMsg],
+          ...geniusMetadata
         };
         if (!prevSessionId && result.sessionId) {
           updated.id = result.sessionId;
@@ -169,8 +207,19 @@ export default function ChatClient() {
         upsertSession({ id: result.sessionId, title, created_at: new Date().toISOString() });
       }
     } catch (err: unknown) {
-      const message = err instanceof Error ? err.message : "Failed to get response.";
-      const aiMsg: ChatMessage = { id: crypto.randomUUID(), role: "assistant", content: message };
+      let message = "Failed to get response.";
+      if (err instanceof Error) {
+        message = err.message;
+        // Provide user-friendly messages for common errors
+        if (message.includes("CORS")) {
+          message = "Connection error: The server is not allowing requests from this domain. Please contact support.";
+        } else if (message.includes("Network error") || message.includes("Failed to fetch")) {
+          message = "Network error: Please check your internet connection and try again.";
+        } else if (message.includes("500")) {
+          message = "Server error: The server encountered an error. Please try again later.";
+        }
+      }
+      const aiMsg: ChatMessage = { id: crypto.randomUUID(), role: "assistant", content: `⚠️ ${message}` };
       setChats((prev) => prev.map((c) => (c.id === activeId ? { ...c, messages: [...c.messages, aiMsg] } : c)));
     }
   };
@@ -400,6 +449,18 @@ export default function ChatClient() {
                   {(active?.messages ?? []).map((m) => (
                     <ChatBubble key={m.id} message={m} onReply={(msg) => setReplyTo(msg)} />
                   ))}
+                  
+                  {/* Display suggestions after the last message if available */}
+                  {active?.lastSuggestions && active.messages.length > 0 && (
+                    <SuggestionPills 
+                      suggestions={active.lastSuggestions} 
+                      onSuggestionClick={(suggestion) => {
+                        // Handle suggestion click - could trigger new message or action
+                        console.log('Suggestion clicked:', suggestion);
+                      }}
+                    />
+                  )}
+                  
                   {isThinking && (
                     <div className="flex justify-start animate-slide-in">
                       <div className="flex items-center gap-3 radius-2xl bg-card border border-border/50 px-4 py-3 text-sm elevation-sm">
