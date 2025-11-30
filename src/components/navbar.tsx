@@ -9,8 +9,8 @@ import { Button } from "@/components/ui/button";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { useAuth } from "@/components/auth-provider";
 import { useIsMac } from "@/hooks/use-keyboard-shortcuts";
-import { ChatSessionsContext } from "@/components/chat-sessions-provider";
-import { renameSession } from "@/lib/chat";
+import { useChatSessions, useRenameSession } from "@/lib/api/chat-queries";
+import { useUIStore } from "@/stores/ui-store";
 import { Input } from "@/components/ui/input";
 import { ShareSessionModal } from "@/components/share-session-modal";
 import { NotificationsDropdown } from "@/components/notifications-dropdown";
@@ -23,20 +23,21 @@ export function Navbar({ onToggleSidebar, sidebarOpen }: { onToggleSidebar?: () 
   const searchParams = useSearchParams();
   const activeChatId = searchParams.get("c");
   
-  // Get chat sessions from context (optional - may be undefined if not in provider)
-  const chatSessionsContext = React.useContext(ChatSessionsContext);
-  const sessions = chatSessionsContext?.sessions || [];
-  const upsertSession = chatSessionsContext?.upsertSession || (() => {});
+  // Get chat sessions from React Query
+  const { data: sessions = [] } = useChatSessions();
+  const renameSessionMutation = useRenameSession();
+  const { shareModalOpen, setShareModalOpen } = useUIStore();
   
   // Editable title state
   const [isEditingTitle, setIsEditingTitle] = React.useState(false);
   const [editingTitle, setEditingTitle] = React.useState("");
   const [isSaving, setIsSaving] = React.useState(false);
-  const [isShareModalOpen, setIsShareModalOpen] = React.useState(false);
   
   // Get active chat title
   const activeChat = React.useMemo(() => {
-    if (!activeChatId || !sessions.length) return null;
+    if (!activeChatId || !sessions.length) {
+      return null;
+    }
     return sessions.find((s) => s.id === activeChatId);
   }, [activeChatId, sessions]);
   
@@ -65,12 +66,9 @@ export function Navbar({ onToggleSidebar, sidebarOpen }: { onToggleSidebar?: () 
     
     setIsSaving(true);
     try {
-      const res = await renameSession(activeChatId, editingTitle.trim());
-      upsertSession({
-        id: res.id,
-        title: res.title,
-        created_at: activeChat?.created_at || new Date().toISOString(),
-        messages: activeChat?.messages || []
+      await renameSessionMutation.mutateAsync({ 
+        sessionId: activeChatId, 
+        title: editingTitle.trim() 
       });
       setIsEditingTitle(false);
     } catch (error) {
@@ -80,12 +78,12 @@ export function Navbar({ onToggleSidebar, sidebarOpen }: { onToggleSidebar?: () 
     } finally {
       setIsSaving(false);
     }
-  }, [activeChatId, editingTitle, activeChatTitle, activeChat, upsertSession, isSaving]);
+  }, [activeChatId, editingTitle, activeChatTitle, renameSessionMutation, isSaving]);
   
   const handleShareChat = React.useCallback(() => {
     if (!activeChatId) return;
-    setIsShareModalOpen(true);
-  }, [activeChatId]);
+    setShareModalOpen(true);
+  }, [activeChatId, setShareModalOpen]);
   return (
     <header className="sticky top-0 z-40 w-full nav-polished safe-area-inset-top border-b-0">
       <div className="container-mobile mx-auto flex mobile-header-height items-center mobile-gap">
@@ -221,12 +219,12 @@ export function Navbar({ onToggleSidebar, sidebarOpen }: { onToggleSidebar?: () 
       {/* Share Session Modal */}
       {activeChatId && (
         <ShareSessionModal
-          open={isShareModalOpen}
-          onClose={() => setIsShareModalOpen(false)}
+          open={shareModalOpen}
+          onClose={() => setShareModalOpen(false)}
           sessionId={activeChatId}
           sessionTitle={activeChatTitle || undefined}
           onSuccess={() => {
-            // Optionally refresh sessions or show success message
+            // React Query will automatically update
           }}
         />
       )}

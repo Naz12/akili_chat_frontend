@@ -7,6 +7,7 @@ import { NavigationProvider } from "@/hooks/use-navigation";
 import { ConditionalLayout } from "@/components/conditional-layout";
 import { I18nProvider } from "@/lib/i18n/context";
 import { GlobalErrorHandler } from "@/components/global-error-handler";
+import { QueryProvider } from "@/components/providers/query-provider";
 
 const geistSans = Geist({
   variable: "--font-geist-sans",
@@ -53,17 +54,19 @@ export default function RootLayout({
     <html lang="en" suppressHydrationWarning>
       <body className={`${geistSans.variable} ${geistMono.variable} antialiased mobile-full-height safe-area-inset-all`}>
         <GlobalErrorHandler />
-        <I18nProvider>
-          <ThemeProvider>
-            <AuthProvider>
-              <NavigationProvider>
-                <ConditionalLayout>
-                  {children}
-                </ConditionalLayout>
-              </NavigationProvider>
-            </AuthProvider>
-          </ThemeProvider>
-        </I18nProvider>
+        <QueryProvider>
+          <I18nProvider>
+            <ThemeProvider>
+              <AuthProvider>
+                <NavigationProvider>
+                  <ConditionalLayout>
+                    {children}
+                  </ConditionalLayout>
+                </NavigationProvider>
+              </AuthProvider>
+            </ThemeProvider>
+          </I18nProvider>
+        </QueryProvider>
       </body>
     </html>
   );

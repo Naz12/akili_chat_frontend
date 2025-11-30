@@ -12,6 +12,8 @@ type ChatSessionsContextValue = {
   loading: boolean;
   refreshSessions: () => Promise<void>;
   upsertSession: (session: Session) => void;
+  removeSession: (sessionId: string) => void;
+  forceRefresh: () => Promise<void>;
 };
 
 export const ChatSessionsContext = React.createContext<ChatSessionsContextValue | undefined>(undefined);
@@ -90,13 +92,48 @@ export function ChatSessionsProvider({ children }: { children: React.ReactNode }
       // Update last fetched user ID
       lastFetchedUserIdRef.current = fetchUserId;
       
-      // Only set sessions if we're still fetching for the same user
-      setSessions(data.map((s) => ({ 
-        id: s.id, 
-        title: s.title || "Untitled",
-        created_at: s.created_at,
-        messages: s.messages || []
-      })));
+      // Merge backend data with existing sessions to preserve optimistically added sessions
+      // This ensures that sessions added via upsertSession aren't lost when refreshSessions is called
+      setSessions((prevSessions) => {
+        const backendSessions = data.map((s) => ({ 
+          id: s.id, 
+          title: s.title || "Untitled",
+          created_at: s.created_at,
+          messages: s.messages || []
+        }));
+        
+        // Create a map of backend sessions by ID
+        const backendMap = new Map(backendSessions.map(s => [s.id, s]));
+        
+        // Merge: use backend data if available, otherwise keep existing optimistic sessions
+        const merged = new Map<string, Session>();
+        
+        // First, add all backend sessions
+        backendSessions.forEach(s => merged.set(s.id, s));
+        
+        // Then, add any existing sessions that aren't in backend (optimistic/new sessions)
+        prevSessions.forEach(s => {
+          if (!merged.has(s.id)) {
+            merged.set(s.id, s);
+          }
+        });
+        
+        // Convert back to array and sort by created_at (newest first)
+        const result = Array.from(merged.values()).sort((a, b) => {
+          const dateA = new Date(a.created_at).getTime();
+          const dateB = new Date(b.created_at).getTime();
+          return dateB - dateA;
+        }).slice(0, 10);
+        
+        console.log('🔄 Merged sessions:', {
+          backendCount: backendSessions.length,
+          previousCount: prevSessions.length,
+          mergedCount: result.length,
+          sessionIds: result.map(s => s.id)
+        });
+        
+        return result;
+      });
     } catch (error) {
       // Log error for debugging
       const errorMessage = error instanceof Error ? error.message : String(error);
@@ -131,14 +168,35 @@ export function ChatSessionsProvider({ children }: { children: React.ReactNode }
   }, []);
 
   const upsertSession = React.useCallback((session: Session) => {
+    console.log('🔄 upsertSession called:', { 
+      sessionId: session.id, 
+      title: session.title, 
+      messageCount: session.messages?.length || 0,
+      hasMessages: !!session.messages && session.messages.length > 0
+    });
     setSessions((prev) => {
       const existing = prev.find((s) => s.id === session.id);
       if (existing) {
-        return prev.map((s) => (s.id === session.id ? { ...s, ...session } : s));
+        const updated = prev.map((s) => (s.id === session.id ? { ...s, ...session } : s));
+        console.log('✅ Updated existing session. Total sessions:', updated.length);
+        return updated;
       }
-      return [session, ...prev].slice(0, 10);
+      const newSessions = [session, ...prev].slice(0, 10);
+      console.log('✅ Added new session. Total sessions:', newSessions.length);
+      return newSessions;
     });
   }, []);
+
+  const removeSession = React.useCallback((sessionId: string) => {
+    setSessions((prev) => prev.filter((s) => s.id !== sessionId));
+  }, []);
+
+  // Force refresh - resets fetch tracking to ensure a fresh fetch
+  const forceRefresh = React.useCallback(async () => {
+    lastFetchedUserIdRef.current = null;
+    isFetchingRef.current = false;
+    await refreshSessions();
+  }, [refreshSessions]);
 
   // Track user changes and clear sessions when user changes
   React.useEffect(() => {
@@ -226,7 +284,7 @@ export function ChatSessionsProvider({ children }: { children: React.ReactNode }
     };
   }, [currentUserId, refreshSessions]);
 
-  const value = React.useMemo(() => ({ sessions, loading, refreshSessions, upsertSession }), [sessions, loading, refreshSessions, upsertSession]);
+  const value = React.useMemo(() => ({ sessions, loading, refreshSessions, upsertSession, removeSession, forceRefresh }), [sessions, loading, refreshSessions, upsertSession, removeSession, forceRefresh]);
 
   return <ChatSessionsContext.Provider value={value}>{children}</ChatSessionsContext.Provider>;
 }

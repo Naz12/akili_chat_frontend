@@ -8,7 +8,8 @@ import { acceptChatShare, declineChatShare, getShare, type ChatSessionShare } fr
 import { getStoredUser } from "@/lib/auth";
 import { UserAvatar } from "@/components/user-avatar";
 import { Skeleton } from "@/components/ui/skeleton";
-import { useChatSessions } from "@/components/chat-sessions-provider";
+import { useChatSessions } from "@/lib/api/chat-queries";
+import { useAlert } from "@/components/ui/alert";
 
 export default function ShareDetailPage() {
   const params = useParams();
@@ -18,7 +19,8 @@ export default function ShareDetailPage() {
   const [loading, setLoading] = React.useState(true);
   const [processing, setProcessing] = React.useState(false);
   const [ready, setReady] = React.useState(false);
-  const { refreshSessions } = useChatSessions();
+  const { refetch: refetchSessions } = useChatSessions();
+  const { showAlert, Alert } = useAlert();
 
   React.useEffect(() => {
     const user = getStoredUser();
@@ -43,7 +45,11 @@ export default function ShareDetailPage() {
         setShare(data);
       } catch (error) {
         console.error("Failed to fetch share:", error);
-        alert(error instanceof Error ? error.message : "Failed to load share");
+        showAlert({
+          title: "Failed to Load Share",
+          message: error instanceof Error ? error.message : "Failed to load share",
+          type: "error",
+        });
       } finally {
         setLoading(false);
       }
@@ -60,12 +66,16 @@ export default function ShareDetailPage() {
       const shareIdNum = parseInt(shareId, 10);
       const response = await acceptChatShare(shareIdNum);
       // Refresh the sidebar sessions to include the new shared session
-      await refreshSessions();
+      await refetchSessions();
       // Navigate to the duplicated session
       router.push(`/chat?c=${response.session_id}`);
     } catch (error) {
       console.error("Failed to accept share:", error);
-      alert(error instanceof Error ? error.message : "Failed to accept share");
+      showAlert({
+        title: "Failed to Accept Share",
+        message: error instanceof Error ? error.message : "Failed to accept share",
+        type: "error",
+      });
       setProcessing(false);
     }
   };
@@ -80,7 +90,11 @@ export default function ShareDetailPage() {
       router.push("/chat/shares");
     } catch (error) {
       console.error("Failed to decline share:", error);
-      alert(error instanceof Error ? error.message : "Failed to decline share");
+      showAlert({
+        title: "Failed to Decline Share",
+        message: error instanceof Error ? error.message : "Failed to decline share",
+        type: "error",
+      });
       setProcessing(false);
     }
   };
@@ -223,6 +237,7 @@ export default function ShareDetailPage() {
           </div>
         )}
       </div>
+      {Alert}
     </div>
   );
 }

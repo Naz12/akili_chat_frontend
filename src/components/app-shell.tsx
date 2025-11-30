@@ -4,7 +4,6 @@ import * as React from "react";
 import { useRouter } from "next/navigation";
 import { Sidebar } from "@/components/sidebar";
 import { Navbar } from "@/components/navbar";
-import { ChatSessionsProvider } from "@/components/chat-sessions-provider";
 import { useAuth } from "@/components/auth-provider";
 import { useSwipeElement } from "@/hooks/use-swipe";
 import { useKeyboardShortcuts } from "@/hooks/use-keyboard-shortcuts";
@@ -14,11 +13,12 @@ import { useBrowserNavigationHandler, useScrollRestoration } from "@/hooks/use-b
 import { usePathname } from "next/navigation";
 import { cn } from "@/lib/utils";
 import { useIsMobile } from "@/hooks/use-mobile";
+import { useUIStore } from "@/stores/ui-store";
 
 export function AppShell({ children }: { children: React.ReactNode }) {
   const router = useRouter();
   const pathname = usePathname();
-  const [sidebarOpen, setSidebarOpen] = React.useState(false);
+  const { sidebarOpen, setSidebarOpen, toggleSidebar } = useUIStore();
   const { isLoggedIn, isLoading } = useAuth();
   const [hasAutoOpened, setHasAutoOpened] = React.useState(false);
   const [mounted, setMounted] = React.useState(false);
@@ -93,7 +93,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       metaKey: true,
       action: () => {
         // Allow sidebar toggle for all users (authenticated and guest)
-        setSidebarOpen(prev => !prev);
+        toggleSidebar();
       },
       description: "Toggle sidebar"
     },
@@ -136,13 +136,13 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   }
 
   return (
-    <ChatSessionsProvider>
+    <>
       <NavigationLoading />
       <div ref={containerRef} className="flex h-screen w-full mobile-full-height overflow-hidden">
         {/* Sidebar available for both authenticated and guest users */}
         <Sidebar open={sidebarOpen} onClose={() => setSidebarOpen(false)} onNewChat={handleNewChat} />
         <div className="flex flex-1 flex-col min-w-0 overflow-hidden">
-          <Navbar onToggleSidebar={() => setSidebarOpen((v) => !v)} sidebarOpen={sidebarOpen} />
+          <Navbar onToggleSidebar={toggleSidebar} sidebarOpen={sidebarOpen} />
           
           <DeepLinkHandler>
             <div className={cn(
@@ -154,7 +154,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           </DeepLinkHandler>
         </div>
       </div>
-    </ChatSessionsProvider>
+    </>
   );
 }
 

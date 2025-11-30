@@ -11,12 +11,13 @@ import { cn } from "@/lib/utils";
 import { X, MoreVertical, Share2, Pencil, Trash, Search, Clock, MessageCircle, Copy, Download, Pin, Archive, Trash2, Plus } from "lucide-react";
 import { useRouter, useSearchParams, usePathname } from "next/navigation";
 import { getStoredUser, logout } from "@/lib/auth";
-import { deleteSession, renameSession, listChatSessions } from "@/lib/chat";
-import { useChatSessions } from "@/components/chat-sessions-provider";
+import { useChatSessions, useDeleteSession, useRenameSession } from "@/lib/api/chat-queries";
+import { useUIStore } from "@/stores/ui-store";
 import { UserAvatar } from "@/components/user-avatar";
 import { useIsMac } from "@/hooks/use-keyboard-shortcuts";
 import { useI18n } from "@/lib/i18n/context";
 import { useIsMobile } from "@/hooks/use-mobile";
+import { useAlertDialog } from "@/components/ui/alert-dialog";
 
  
 
@@ -36,17 +37,19 @@ export function Sidebar({
   const activeId = searchParams.get("c") ?? "default";
   const [mounted, setMounted] = React.useState(false);
   const [user, setUser] = React.useState<ReturnType<typeof getStoredUser>>(null);
-  const { sessions, loading, refreshSessions, upsertSession } = useChatSessions();
-  const [openMenuId, setOpenMenuId] = React.useState<string | null>(null);
+  const { data: sessions = [], isLoading: loading } = useChatSessions();
+  const deleteSessionMutation = useDeleteSession();
+  const renameSessionMutation = useRenameSession();
+  const { openMenuId, setOpenMenuId, editingId, setEditingId, searchQuery, setSearchQuery } = useUIStore();
   const [copiedId, setCopiedId] = React.useState<string | null>(null);
-  const [editingId, setEditingId] = React.useState<string | null>(null);
   const [editingTitle, setEditingTitle] = React.useState<string>("");
   const [isSaving, setIsSaving] = React.useState(false);
-  const [searchQuery, setSearchQuery] = React.useState<string>("");
   const isMac = useIsMac();
   const isMobile = useIsMobile();
   const { t } = useI18n();
   const menuRefs = React.useRef<Map<string, { menu: HTMLDivElement | null; button: HTMLButtonElement | null }>>(new Map());
+  const { showDialog, Dialog } = useAlertDialog();
+  const menuJustOpenedRef = React.useRef<string | null>(null);
 
   // Filter sessions based on search query
   const filteredSessions = React.useMemo(() => {
@@ -111,9 +114,7 @@ export function Sidebar({
     return () => window.removeEventListener("keydown", handler);
   }, [open, onClose]);
 
-  React.useEffect(() => {
-    if (open) void refreshSessions();
-  }, [open, refreshSessions]);
+  // React Query automatically manages refetching, no manual refresh needed
 
   React.useEffect(() => {
     setMounted(true);
@@ -125,6 +126,11 @@ export function Sidebar({
     if (!openMenuId) return;
 
     const handleClickOutside = (event: MouseEvent) => {
+      // Ignore clicks immediately after opening menu
+      if (menuJustOpenedRef.current === openMenuId) {
+        return;
+      }
+      
       const menuData = menuRefs.current.get(openMenuId);
       if (!menuData) return;
 
@@ -143,9 +149,10 @@ export function Sidebar({
     };
 
     // Use setTimeout to avoid immediate closure when opening menu
+    // Delay to ensure the click event that opened the menu has finished propagating
     const timeoutId = setTimeout(() => {
       document.addEventListener('click', handleClickOutside);
-    }, 0);
+    }, 50);
 
     return () => {
       clearTimeout(timeoutId);
@@ -335,13 +342,7 @@ export function Sidebar({
                           }
                           setIsSaving(true);
                           try {
-                            const res = await renameSession(c.id, next);
-                            upsertSession({ 
-                              id: res.id, 
-                              title: res.title, 
-                              created_at: c.created_at,
-                              messages: c.messages 
-                            });
+                            await renameSessionMutation.mutateAsync({ sessionId: c.id, title: next });
                           } finally {
                             setIsSaving(false);
                             setEditingId(null);
@@ -358,19 +359,13 @@ export function Sidebar({
                               setEditingId(null);
                               return;
                             }
-                            setIsSaving(true);
-                            try {
-                              const res = await renameSession(c.id, next);
-                              upsertSession({ 
-                                id: res.id, 
-                                title: res.title, 
-                                created_at: c.created_at,
-                                messages: c.messages 
-                              });
-                            } finally {
-                              setIsSaving(false);
-                              setEditingId(null);
-                            }
+                          setIsSaving(true);
+                          try {
+                            await renameSessionMutation.mutateAsync({ sessionId: c.id, title: next });
+                          } finally {
+                            setIsSaving(false);
+                            setEditingId(null);
+                          }
                           }}
                           onKeyDown={(e) => {
                             if (e.key === "Escape") {
@@ -438,7 +433,14 @@ export function Sidebar({
                       onClick={(e) => {
                         e.preventDefault();
                         e.stopPropagation();
-                        setOpenMenuId((prev) => (prev === c.id ? null : c.id));
+                        const newMenuId = openMenuId === c.id ? null : c.id;
+                        if (newMenuId) {
+                          menuJustOpenedRef.current = c.id;
+                          setTimeout(() => {
+                            menuJustOpenedRef.current = null;
+                          }, 200);
+                        }
+                        setOpenMenuId(newMenuId);
                       }}
                     >
                       <MoreVertical className="h-4 w-4" />
@@ -578,31 +580,40 @@ export function Sidebar({
                       {/* Delete */}
                       <button
                         className="flex w-full items-center gap-2 radius-sm px-2 py-2 text-left text-responsive-sm text-error interactive hover:bg-error-subtle focus-ring"
-                        onClick={async (e) => {
+                        onClick={(e) => {
                           e.preventDefault();
                           e.stopPropagation();
-                          if (!window.confirm("Delete this chat? This cannot be undone.")) {
-                            setOpenMenuId(null);
-                            return;
-                          }
-                          try {
-                            await deleteSession(c.id);
-                            const after = await listChatSessions({ with_messages: false });
-                            if (c.id === activeId) {
-                              if (after.length > 0) {
-                                try {
-                                  router.replace(`/chat?c=${after[0].id}`);
-                                } catch {}
-                              } else {
-                                try {
-                                  router.replace("/chat");
-                                } catch {}
+                          setOpenMenuId(null);
+                          showDialog({
+                            title: "Delete Chat",
+                            description: "Are you sure you want to delete this chat? This action cannot be undone.",
+                            type: "danger",
+                            confirmText: "Delete",
+                            cancelText: "Cancel",
+                            onConfirm: async () => {
+                              try {
+                                // Handle navigation if this was the active chat
+                                if (c.id === activeId) {
+                                  const remainingSessions = sessions.filter((s) => s.id !== c.id);
+                                  if (remainingSessions.length > 0) {
+                                    try {
+                                      router.replace(`/chat?c=${remainingSessions[0].id}`);
+                                    } catch {}
+                                  } else {
+                                    try {
+                                      router.replace("/chat");
+                                    } catch {}
+                                  }
+                                }
+                                
+                                // Delete from backend (React Query will update cache automatically)
+                                await deleteSessionMutation.mutateAsync(c.id);
+                              } catch (error) {
+                                console.error("Failed to delete session:", error);
+                                throw error; // Re-throw to prevent dialog from closing on error
                               }
-                            }
-                            await refreshSessions();
-                          } finally {
-                            setOpenMenuId(null);
-                          }
+                            },
+                          });
                         }}
                       >
                         <Trash className="h-4 w-4" />
@@ -619,6 +630,7 @@ export function Sidebar({
         {/* Section 4: Sticky profile */}
         <ProfileFooter userName={mounted ? user?.name : undefined} userEmail={mounted ? user?.email : undefined} />
       </aside>
+      {Dialog}
     </>
   );
 }

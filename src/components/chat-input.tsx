@@ -79,10 +79,16 @@ export const ChatInput = React.forwardRef<
   const [isListening, setIsListening] = React.useState(false);
   const [speechError, setSpeechError] = React.useState<string | null>(null);
   const [isFocused, setIsFocused] = React.useState(false);
+  const [mounted, setMounted] = React.useState(false);
   const textareaRef = React.useRef<HTMLTextAreaElement>(null);
   const fileInputRef = React.useRef<HTMLInputElement>(null);
   const recognitionRef = React.useRef<SpeechRecognition | null>(null);
   const { t, language } = useI18n();
+
+  // Track mount state to prevent hydration mismatch
+  React.useEffect(() => {
+    setMounted(true);
+  }, []);
 
   // Expose focus function to parent
   React.useImperativeHandle(ref, () => ({
@@ -537,7 +543,7 @@ export const ChatInput = React.forwardRef<
           </div>
 
           {/* 3. Voice Input Button - Third */}
-          {typeof window !== "undefined" && (window.SpeechRecognition || window.webkitSpeechRecognition) && (
+          {mounted && typeof window !== "undefined" && (window.SpeechRecognition || window.webkitSpeechRecognition) && (
             <Button
               type="button"
               onClick={isListening ? handleStopVoiceInput : handleStartVoiceInput}

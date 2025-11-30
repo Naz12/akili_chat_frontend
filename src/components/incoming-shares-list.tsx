@@ -8,14 +8,16 @@ import { useRouter } from "next/navigation";
 import { UserAvatar } from "@/components/user-avatar";
 import { cn } from "@/lib/utils";
 import { Skeleton } from "@/components/ui/skeleton";
-import { useChatSessions } from "@/components/chat-sessions-provider";
+import { useChatSessions } from "@/lib/api/chat-queries";
+import { useAlert } from "@/components/ui/alert";
 
 export function IncomingSharesList() {
   const [shares, setShares] = React.useState<ChatSessionShare[]>([]);
   const [loading, setLoading] = React.useState(true);
   const [processingIds, setProcessingIds] = React.useState<Set<number>>(new Set());
   const router = useRouter();
-  const { refreshSessions } = useChatSessions();
+  const { refetch: refetchSessions } = useChatSessions();
+  const { showAlert, Alert } = useAlert();
 
   const fetchShares = React.useCallback(async () => {
     setLoading(true);
@@ -40,14 +42,18 @@ export function IncomingSharesList() {
     try {
       const response = await acceptChatShare(shareId);
       // Refresh the sidebar sessions to include the new shared session
-      await refreshSessions();
+      await refetchSessions();
       // Refresh the shares list
       await fetchShares();
       // Navigate to the duplicated session
       router.push(`/chat?c=${response.session_id}`);
     } catch (error) {
       console.error("Failed to accept share:", error);
-      alert(error instanceof Error ? error.message : "Failed to accept share");
+      showAlert({
+        title: "Failed to Accept Share",
+        message: error instanceof Error ? error.message : "Failed to accept share",
+        type: "error",
+      });
     } finally {
       setProcessingIds((prev) => {
         const next = new Set(prev);
@@ -67,7 +73,11 @@ export function IncomingSharesList() {
       await fetchShares();
     } catch (error) {
       console.error("Failed to decline share:", error);
-      alert(error instanceof Error ? error.message : "Failed to decline share");
+      showAlert({
+        title: "Failed to Decline Share",
+        message: error instanceof Error ? error.message : "Failed to decline share",
+        type: "error",
+      });
     } finally {
       setProcessingIds((prev) => {
         const next = new Set(prev);
@@ -282,6 +292,7 @@ export function IncomingSharesList() {
           <p className="text-muted-foreground">No shared chat sessions</p>
         </div>
       )}
+      {Alert}
     </div>
   );
 }
