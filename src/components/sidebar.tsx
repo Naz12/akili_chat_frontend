@@ -359,13 +359,13 @@ export function Sidebar({
                               setEditingId(null);
                               return;
                             }
-                          setIsSaving(true);
-                          try {
+                            setIsSaving(true);
+                            try {
                             await renameSessionMutation.mutateAsync({ sessionId: c.id, title: next });
-                          } finally {
-                            setIsSaving(false);
-                            setEditingId(null);
-                          }
+                            } finally {
+                              setIsSaving(false);
+                              setEditingId(null);
+                            }
                           }}
                           onKeyDown={(e) => {
                             if (e.key === "Escape") {
@@ -583,7 +583,7 @@ export function Sidebar({
                         onClick={(e) => {
                           e.preventDefault();
                           e.stopPropagation();
-                          setOpenMenuId(null);
+                            setOpenMenuId(null);
                           showDialog({
                             title: "Delete Chat",
                             description: "Are you sure you want to delete this chat? This action cannot be undone.",
@@ -593,18 +593,18 @@ export function Sidebar({
                             onConfirm: async () => {
                               try {
                                 // Handle navigation if this was the active chat
-                                if (c.id === activeId) {
+                            if (c.id === activeId) {
                                   const remainingSessions = sessions.filter((s) => s.id !== c.id);
                                   if (remainingSessions.length > 0) {
-                                    try {
+                                try {
                                       router.replace(`/chat?c=${remainingSessions[0].id}`);
-                                    } catch {}
-                                  } else {
-                                    try {
-                                      router.replace("/chat");
-                                    } catch {}
-                                  }
-                                }
+                                } catch {}
+                              } else {
+                                try {
+                                  router.replace("/chat");
+                                } catch {}
+                              }
+                            }
                                 
                                 // Delete from backend (React Query will update cache automatically)
                                 await deleteSessionMutation.mutateAsync(c.id);

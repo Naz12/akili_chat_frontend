@@ -96,10 +96,10 @@ export function ChatSessionsProvider({ children }: { children: React.ReactNode }
       // This ensures that sessions added via upsertSession aren't lost when refreshSessions is called
       setSessions((prevSessions) => {
         const backendSessions = data.map((s) => ({ 
-          id: s.id, 
-          title: s.title || "Untitled",
-          created_at: s.created_at,
-          messages: s.messages || []
+        id: s.id, 
+        title: s.title || "Untitled",
+        created_at: s.created_at,
+        messages: s.messages || []
         }));
         
         // Create a map of backend sessions by ID

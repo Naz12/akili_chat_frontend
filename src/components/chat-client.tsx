@@ -430,13 +430,13 @@ export default function ChatClient() {
   };
 
   return (
-    <div className="w-full mx-auto flex flex-col min-h-0 flex-1">
+    <div className="w-full mx-auto flex flex-col h-full min-h-0">
       <div className="flex-1 min-h-0 overflow-hidden relative">
         <ScrollArea ref={pullToRefreshRef} className="h-full w-full radius-md pull-to-refresh ios-scroll-fix">
           {isLoadingMessages ? (
             <ChatShimmer />
           ) : (
-            <div className="mx-auto flex max-w-4xl flex-col gap-3 sm:gap-4 pb-48 sm:pb-56 px-4 sm:px-6">
+            <div className="mx-auto flex max-w-4xl flex-col gap-3 sm:gap-4 pb-4 px-4 sm:px-6">
               {chatMessages.length === 0 ? (
                 <WelcomeMessage />
               ) : (
@@ -468,8 +468,8 @@ export default function ChatClient() {
         </ScrollArea>
       </div>
 
-      <div className="sticky bottom-0 z-40 w-full bg-background/95 backdrop-blur-md safe-area-inset-bottom">
-        <div className="mx-auto w-full max-w-4xl px-4 sm:px-6 pb-2 sm:pb-4">
+      <div className="flex-shrink-0 z-40 w-full bg-background/95 backdrop-blur-md safe-area-inset-bottom border-t border-transparent">
+        <div className="mx-auto w-full max-w-4xl px-4 sm:px-6 pb-2 sm:pb-4 pt-2 border-0">
           <ChatInput
             ref={chatInputRef}
             onSend={onSend}
