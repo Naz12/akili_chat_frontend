@@ -50,6 +50,8 @@ export function Sidebar({
   const menuRefs = React.useRef<Map<string, { menu: HTMLDivElement | null; button: HTMLButtonElement | null }>>(new Map());
   const { showDialog, Dialog } = useAlertDialog();
   const menuJustOpenedRef = React.useRef<string | null>(null);
+  // Track long press state to prevent navigation
+  const longPressActiveRef = React.useRef<Set<string>>(new Set());
 
   // Filter sessions based on search query
   const filteredSessions = React.useMemo(() => {
@@ -327,7 +329,79 @@ export function Sidebar({
                     )}
                     onContextMenu={(e) => {
                       e.preventDefault();
+                      e.stopPropagation();
                       setOpenMenuId((prev) => (prev === c.id ? null : c.id));
+                    }}
+                    onTouchStart={(e) => {
+                      if (!isMobile) return;
+                      const touch = e.touches[0];
+                      const startX = touch.clientX;
+                      const startY = touch.clientY;
+                      let moved = false;
+                      
+                      const handleTouchMove = (moveEvent: TouchEvent) => {
+                        if (moveEvent.touches.length === 0) return;
+                        const moveTouch = moveEvent.touches[0];
+                        const deltaX = Math.abs(moveTouch.clientX - startX);
+                        const deltaY = Math.abs(moveTouch.clientY - startY);
+                        // If user moved more than 10px, cancel long press
+                        if (deltaX > 10 || deltaY > 10) {
+                          moved = true;
+                          clearTimeout(timer);
+                          document.removeEventListener('touchmove', handleTouchMove);
+                          document.removeEventListener('touchend', handleTouchEnd);
+                        }
+                      };
+                      
+                      const handleTouchEnd = () => {
+                        clearTimeout(timer);
+                        longPressActiveRef.current.delete(c.id);
+                        document.removeEventListener('touchmove', handleTouchMove);
+                        document.removeEventListener('touchend', handleTouchEnd);
+                      };
+                      
+                      const timer = setTimeout(() => {
+                        if (!moved) {
+                          e.preventDefault();
+                          e.stopPropagation();
+                          longPressActiveRef.current.add(c.id);
+                          setOpenMenuId((prev) => (prev === c.id ? null : c.id));
+                          // Provide haptic feedback if available
+                          if (typeof navigator !== "undefined" && navigator.vibrate) {
+                            navigator.vibrate(50);
+                          }
+                        }
+                        document.removeEventListener('touchmove', handleTouchMove);
+                        document.removeEventListener('touchend', handleTouchEnd);
+                      }, 500); // 500ms for long press
+                      
+                      // Store timer on the element for cleanup
+                      (e.currentTarget as any).__longPressTimer = timer;
+                      
+                      // Add listeners to detect movement
+                      document.addEventListener('touchmove', handleTouchMove, { passive: true });
+                      document.addEventListener('touchend', handleTouchEnd, { once: true });
+                    }}
+                    onTouchEnd={(e) => {
+                      if (!isMobile) return;
+                      const timer = (e.currentTarget as any).__longPressTimer;
+                      if (timer) {
+                        clearTimeout(timer);
+                        delete (e.currentTarget as any).__longPressTimer;
+                      }
+                      // Clear after a short delay to allow onClick to check
+                      setTimeout(() => {
+                        longPressActiveRef.current.delete(c.id);
+                      }, 100);
+                    }}
+                    onTouchCancel={(e) => {
+                      if (!isMobile) return;
+                      const timer = (e.currentTarget as any).__longPressTimer;
+                      if (timer) {
+                        clearTimeout(timer);
+                        delete (e.currentTarget as any).__longPressTimer;
+                      }
+                      longPressActiveRef.current.delete(c.id);
                     }}
                   >
                     {editingId === c.id ? (
@@ -384,7 +458,23 @@ export function Sidebar({
                         <Link
                           href={`/chat?c=${c.id}`}
                           className="min-w-0 flex-1"
-                          onClick={() => {
+                          onContextMenu={(e) => {
+                            // Prevent default context menu and let parent handle it
+                            e.preventDefault();
+                            e.stopPropagation();
+                          }}
+                          onClick={(e) => {
+                            // Check if this was a long press - prevent navigation
+                            if (longPressActiveRef.current.has(c.id)) {
+                              e.preventDefault();
+                              e.stopPropagation();
+                              return;
+                            }
+                            // Check if menu is open - don't navigate
+                            if (openMenuId === c.id) {
+                              e.preventDefault();
+                              return;
+                            }
                             setOpenMenuId(null);
                             // Only close sidebar on mobile devices
                             if (isMobile) {

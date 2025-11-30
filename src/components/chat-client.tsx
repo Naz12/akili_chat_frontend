@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import { Suspense } from "react";
  
 import { ChatBubble, type ChatMessage } from "@/components/chat-bubble";
 import { SuggestionPills } from "@/components/suggestion-pills";
@@ -61,7 +62,8 @@ function parseQuotedMessage(content: string): { content: string; quotedMessage?:
   return { content };
 }
 
-export default function ChatClient() {
+// Inner component that uses useSearchParams
+function ChatClientContent() {
   const { t } = useI18n();
   const searchParams = useSearchParams();
   const router = useRouter();
@@ -81,6 +83,17 @@ export default function ChatClient() {
   const { data: sessions = [] } = useChatSessions();
   const sendMessageMutation = useSendChatMessage();
   
+  // Get cached messages as fallback if query is disabled but we have cache
+  const cachedMessagesFallback = React.useMemo(() => {
+    if (!activeChatId) return [];
+    const cached = queryClient.getQueryData(chatKeys.messages(activeChatId));
+    return Array.isArray(cached) ? cached : [];
+  }, [activeChatId, queryClient]);
+  
+  // Use cached messages if query messages are empty but we have cache
+  // This prevents empty state when query is temporarily disabled during refetch
+  const effectiveMessages = messages.length > 0 ? messages : cachedMessagesFallback;
+  
   // Local state
   const [user, setUser] = React.useState<ReturnType<typeof getStoredUser>>(null);
   const chatInputRef = React.useRef<{ focus: () => void }>(null);
@@ -93,8 +106,9 @@ export default function ChatClient() {
   const { navigate } = useNavigation();
   
   // Convert messages from API format to ChatMessage format
+  // Use effectiveMessages which includes cached fallback
   const chatMessages: ChatMessage[] = React.useMemo(() => {
-    return messages.map((m) => {
+    return effectiveMessages.map((m) => {
       const parsed = parseQuotedMessage(m.content);
       return {
         id: String(m.id),
@@ -103,7 +117,7 @@ export default function ChatClient() {
         quotedMessage: parsed.quotedMessage,
       };
     });
-  }, [messages]);
+  }, [effectiveMessages]);
   
   // Get current session info
   const currentSession = React.useMemo(() => {
@@ -246,9 +260,34 @@ export default function ChatClient() {
           return [newSession, ...(old || [])].slice(0, 10);
         });
         
-        // Invalidate to fetch correct data from backend
-        queryClient.invalidateQueries({ queryKey: chatKeys.sessions() });
-        queryClient.invalidateQueries({ queryKey: chatKeys.messages(result.session_id) });
+        // Ensure messages cache has the optimistic updates before invalidating
+        // This prevents shimmer from appearing during refetch
+        queryClient.setQueryData(chatKeys.messages(result.session_id), [
+          {
+            id: userMsg.id,
+            role: "user",
+            content: messageContent, // Send quoted version to backend
+            created_at: new Date().toISOString(),
+          },
+          {
+            id: crypto.randomUUID(),
+            role: "assistant",
+            content: result.message.content,
+            created_at: new Date().toISOString(),
+          },
+        ]);
+        
+        // Refetch queries to get correct data from backend
+        // Use refetchQueries instead of invalidateQueries to keep cache visible during refetch
+        // This prevents the shimmer from appearing
+        setTimeout(() => {
+          queryClient.invalidateQueries({ queryKey: chatKeys.sessions() });
+          // Refetch messages but keep cache visible (don't clear it)
+          queryClient.refetchQueries({ 
+            queryKey: chatKeys.messages(result.session_id),
+            type: 'active' // Only refetch active queries
+          });
+        }, 100);
       } else {
         // Existing session - add AI message optimistically
         queryClient.setQueryData(chatKeys.messages(activeChatId), (old: any[] = []) => [
@@ -325,28 +364,19 @@ export default function ChatClient() {
     messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
   }, [chatMessages.length, isThinking]);
 
-  if (isLoadingMessages || !activeChatId) {
-    return (
-      <div className="w-full mx-auto grid min-h-0 flex-1 grid-rows-[1fr_auto] gap-2 sm:gap-4">
-        <div className="min-h-0 h-full radius-md p-2 sm:p-4">
-          <div className="mx-auto flex max-w-4xl flex-col gap-3 sm:gap-4">
-            {Array.from({ length: 6 }).map((_, i) => (
-              <div key={i} className="flex flex-col gap-2">
-                <Skeleton className="h-5 w-32" />
-                <Skeleton className="h-16 w-full" />
-              </div>
-            ))}
-          </div>
-        </div>
-        <div className="sticky bottom-0 mx-auto w-full max-w-4xl bg-background/95 backdrop-blur-md safe-area-inset-bottom p-3 sm:p-4">
-          <Skeleton className="h-12 sm:h-11 w-full" />
-          <div className="mt-2 text-center">
-            <Skeleton className="h-4 w-48 mx-auto" />
-          </div>
-        </div>
-      </div>
-    );
-  }
+  // Check if we have any messages (from query or cache)
+  // This prevents shimmer from showing when we have optimistic updates
+  const hasAnyMessages = React.useMemo(() => {
+    return effectiveMessages.length > 0 || chatMessages.length > 0;
+  }, [effectiveMessages, chatMessages]);
+
+  // Only show shimmer if we're loading AND don't have any messages AND not currently sending
+  // This prevents shimmer from appearing when:
+  // 1. We have optimistic updates during session creation
+  // 2. Backend response triggers query invalidation/refetch
+  // 3. We're in the middle of sending a message
+  // 4. We have cached messages even if query is disabled
+  const shouldShowShimmer = isLoadingMessages && !hasAnyMessages && !isThinking;
 
   // Chat shimmer component
   const ChatShimmer = () => {
@@ -429,11 +459,35 @@ export default function ChatClient() {
     );
   };
 
+  // Early return after all hooks are called
+  if (isLoadingMessages || !activeChatId) {
+    return (
+      <div className="w-full mx-auto grid min-h-0 flex-1 grid-rows-[1fr_auto] gap-2 sm:gap-4">
+        <div className="min-h-0 h-full radius-md p-2 sm:p-4">
+          <div className="mx-auto flex max-w-4xl flex-col gap-3 sm:gap-4">
+            {Array.from({ length: 6 }).map((_, i) => (
+              <div key={i} className="flex flex-col gap-2">
+                <Skeleton className="h-5 w-32" />
+                <Skeleton className="h-16 w-full" />
+              </div>
+            ))}
+          </div>
+        </div>
+        <div className="sticky bottom-0 mx-auto w-full max-w-4xl bg-background/95 backdrop-blur-md safe-area-inset-bottom p-3 sm:p-4">
+          <Skeleton className="h-12 sm:h-11 w-full" />
+          <div className="mt-2 text-center">
+            <Skeleton className="h-4 w-48 mx-auto" />
+          </div>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className="w-full mx-auto flex flex-col h-full min-h-0">
       <div className="flex-1 min-h-0 overflow-hidden relative">
         <ScrollArea ref={pullToRefreshRef} className="h-full w-full radius-md pull-to-refresh ios-scroll-fix">
-          {isLoadingMessages ? (
+          {shouldShowShimmer ? (
             <ChatShimmer />
           ) : (
             <div className="mx-auto flex max-w-4xl flex-col gap-3 sm:gap-4 pb-4 px-4 sm:px-6">
@@ -484,6 +538,34 @@ export default function ChatClient() {
         </div>
       </div>
     </div>
+  );
+}
+
+// Export default with Suspense wrapper
+export default function ChatClient() {
+  return (
+    <Suspense fallback={
+      <div className="w-full mx-auto grid min-h-0 flex-1 grid-rows-[1fr_auto] gap-2 sm:gap-4">
+        <div className="min-h-0 h-full radius-md p-2 sm:p-4">
+          <div className="mx-auto flex max-w-4xl flex-col gap-3 sm:gap-4">
+            {Array.from({ length: 6 }).map((_, i) => (
+              <div key={i} className="flex flex-col gap-2">
+                <Skeleton className="h-5 w-32" />
+                <Skeleton className="h-16 w-full" />
+              </div>
+            ))}
+          </div>
+        </div>
+        <div className="sticky bottom-0 mx-auto w-full max-w-4xl bg-background/95 backdrop-blur-md safe-area-inset-bottom p-3 sm:p-4">
+          <Skeleton className="h-12 sm:h-11 w-full" />
+          <div className="mt-2 text-center">
+            <Skeleton className="h-4 w-48 mx-auto" />
+          </div>
+        </div>
+      </div>
+    }>
+      <ChatClientContent />
+    </Suspense>
   );
 }
 

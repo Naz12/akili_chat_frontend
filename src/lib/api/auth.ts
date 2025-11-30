@@ -132,11 +132,17 @@ export async function logout(): Promise<{ message: string } | string> {
     const res = await axiosInstance.post<{ message: string } | string>(`/${region}/logout`);
     clearTokens();
     clearGuestUUID();
+    // Clear visitor session ID so new users get new session IDs
+    const { clearSessionId } = await import("../visitor-tracking");
+    clearSessionId();
     return res.data;
   } catch (error) {
     // Even if API fails (e.g., 500 error), clear local session to complete client logout
     clearTokens();
     clearGuestUUID();
+    // Clear visitor session ID so new users get new session IDs
+    const { clearSessionId } = await import("../visitor-tracking");
+    clearSessionId();
     
     if (process.env.NODE_ENV === 'development') {
       console.warn('Logout API call failed, but local session cleared:', error);

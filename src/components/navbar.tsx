@@ -4,6 +4,7 @@ import * as React from "react";
 import Link from "next/link";
 import Image from "next/image";
 import { useSearchParams } from "next/navigation";
+import { Suspense } from "react";
 import { LayoutPanelLeft, Share2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
@@ -14,9 +15,9 @@ import { useUIStore } from "@/stores/ui-store";
 import { Input } from "@/components/ui/input";
 import { ShareSessionModal } from "@/components/share-session-modal";
 import { NotificationsDropdown } from "@/components/notifications-dropdown";
- 
 
-export function Navbar({ onToggleSidebar, sidebarOpen }: { onToggleSidebar?: () => void; sidebarOpen?: boolean }) {
+// Inner component that uses useSearchParams
+function NavbarContent({ onToggleSidebar, sidebarOpen }: { onToggleSidebar?: () => void; sidebarOpen?: boolean }) {
   const { isLoggedIn, isLoading } = useAuth();
   const isMac = useIsMac();
   const brandHref = isLoggedIn ? "/chat" : "/";
@@ -229,6 +230,27 @@ export function Navbar({ onToggleSidebar, sidebarOpen }: { onToggleSidebar?: () 
         />
       )}
     </header>
+  );
+}
+
+// Wrapper component with Suspense
+export function Navbar({ onToggleSidebar, sidebarOpen }: { onToggleSidebar?: () => void; sidebarOpen?: boolean }) {
+  return (
+    <Suspense fallback={
+      <header className="sticky top-0 z-40 w-full nav-polished safe-area-inset-top border-b-0">
+        <div className="container-mobile mx-auto flex mobile-header-height items-center mobile-gap">
+          <div className="flex items-center gap-2 flex-1 min-w-0">
+            {!sidebarOpen && onToggleSidebar && (
+              <Button variant="ghost" size="icon" className="interactive-button radius-lg touch-target">
+                <LayoutPanelLeft className="h-5 w-5" />
+              </Button>
+            )}
+          </div>
+        </div>
+      </header>
+    }>
+      <NavbarContent onToggleSidebar={onToggleSidebar} sidebarOpen={sidebarOpen} />
+    </Suspense>
   );
 }
 

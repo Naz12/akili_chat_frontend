@@ -48,6 +48,25 @@ export function getSessionId(): string | null {
   return localStorage.getItem(VISITOR_SESSION_ID_KEY);
 }
 
+/**
+ * Clear visitor session ID
+ * Should be called on logout to ensure new users get new session IDs
+ */
+export function clearSessionId(): void {
+  if (typeof window !== "undefined") {
+    localStorage.removeItem(VISITOR_SESSION_ID_KEY);
+  }
+}
+
+/**
+ * Force regenerate session ID
+ * Useful when user changes (logout/login with different account)
+ */
+export function regenerateSessionId(): string {
+  clearSessionId();
+  return getOrCreateSessionId();
+}
+
 export interface TrackVisitorPayload {
   session_id?: string;
   country?: string;
@@ -82,19 +101,33 @@ export interface UpdateActivityResponse {
 /**
  * Track visitor/page view
  * This is a public endpoint (no authentication required)
+ * But we can optionally include Authorization header if user is logged in
  */
 export async function trackVisitor(
-  payload: TrackVisitorPayload
+  payload: TrackVisitorPayload,
+  includeAuth?: boolean
 ): Promise<TrackVisitorResponse> {
   try {
     const sessionId = payload.session_id || getOrCreateSessionId();
 
+    const headers: Record<string, string> = {
+      "Content-Type": "application/json",
+      "X-Session-ID": sessionId,
+    };
+
+    // Include Authorization header if user is logged in (optional)
+    // This helps backend identify authenticated users vs guests
+    if (includeAuth && typeof window !== "undefined") {
+      const { getAccessToken } = await import("./api-client");
+      const token = getAccessToken();
+      if (token) {
+        headers["Authorization"] = `Bearer ${token}`;
+      }
+    }
+
     const response = await fetch(`${API_BASE_URL}/visitors/track`, {
       method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        "X-Session-ID": sessionId,
-      },
+      headers,
       body: JSON.stringify({
         ...payload,
         session_id: sessionId,

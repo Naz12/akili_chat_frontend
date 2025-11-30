@@ -8,9 +8,12 @@ import {
   updateVisitorActivity,
   extractUTMParams,
   getBrowserInfo,
+  regenerateSessionId,
   type TrackVisitorPayload,
 } from "@/lib/visitor-tracking";
 import { API_BASE_URL } from "@/lib/config";
+import { isUserLoggedIn, getCurrentUser } from "@/lib/auth-state";
+import { getStoredUser } from "@/lib/api-client";
 
 /**
  * Hook for tracking visitor analytics
@@ -21,10 +24,42 @@ export function useVisitorTracking() {
   const sessionIdRef = React.useRef<string | null>(null);
   const activityIntervalRef = React.useRef<NodeJS.Timeout | null>(null);
   const lastTrackedPathRef = React.useRef<string | null>(null);
+  const lastUserIdRef = React.useRef<number | string | null>(null);
 
-  // Initialize session ID
+  // Initialize session ID on mount
   React.useEffect(() => {
     sessionIdRef.current = getOrCreateSessionId();
+    const currentUser = getStoredUser();
+    lastUserIdRef.current = currentUser?.id ?? null;
+  }, []);
+
+  // Monitor user changes and regenerate session ID when user changes
+  React.useEffect(() => {
+    const checkUserChange = () => {
+      const currentUser = getStoredUser();
+      const currentUserId = currentUser?.id ?? null;
+
+      // If user changed (different user logged in or logged out), regenerate session ID
+      if (lastUserIdRef.current !== null && lastUserIdRef.current !== currentUserId) {
+        console.log("User changed - regenerating visitor session ID", {
+          from: lastUserIdRef.current,
+          to: currentUserId,
+        });
+        sessionIdRef.current = regenerateSessionId();
+        // Reset last tracked path so new user's first page view is tracked
+        lastTrackedPathRef.current = null;
+      }
+
+      lastUserIdRef.current = currentUserId;
+    };
+
+    // Check immediately
+    checkUserChange();
+
+    // Check periodically (every 2 seconds) to catch login/logout events
+    const interval = setInterval(checkUserChange, 2000);
+
+    return () => clearInterval(interval);
   }, []);
 
   // Track page view on route change
@@ -37,6 +72,8 @@ export function useVisitorTracking() {
       try {
         const utmParams = extractUTMParams();
         const browserInfo = getBrowserInfo();
+        const isLoggedIn = isUserLoggedIn();
+        const user = getCurrentUser();
 
         const payload: TrackVisitorPayload = {
           session_id: sessionIdRef.current || undefined,
@@ -45,10 +82,14 @@ export function useVisitorTracking() {
           metadata: {
             page_name: pathname,
             page_title: typeof document !== "undefined" ? document.title : "",
+            is_authenticated: isLoggedIn,
+            user_id: user?.id || null,
+            user_email: user?.email || null,
           },
         };
 
-        const response = await trackVisitor(payload);
+        // Include auth header if user is logged in so backend can identify authenticated users
+        const response = await trackVisitor(payload, isLoggedIn);
 
         // Update session ID if server generated a new one
         if (response.success && response.session_id && response.session_id !== sessionIdRef.current) {

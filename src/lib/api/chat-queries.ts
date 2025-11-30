@@ -26,11 +26,38 @@ export function useChatSessions(options?: { with_messages?: boolean }) {
 export function useSessionMessages(sessionId: string | null) {
   const queryClient = useQueryClient();
   
-  // Check if session exists in the sessions list
+  // Check if session exists in the sessions list OR if we have cached messages
+  // This prevents the query from being disabled when sessions are refetching
+  // Also check if sessions list has been loaded to distinguish temporary IDs from real ones
   const sessionExists = React.useMemo(() => {
     if (!sessionId) return false;
     const sessions = queryClient.getQueryData<ChatSessionSummary[]>(chatKeys.sessions());
-    return sessions?.some((s) => s.id === sessionId) ?? false;
+    const hasSession = sessions?.some((s) => s.id === sessionId) ?? false;
+    
+    // If we have cached messages, keep the query enabled even if session doesn't exist in list yet
+    // This prevents shimmer when sessions are being refetched after creating a new session
+    const cachedMessages = queryClient.getQueryData(chatKeys.messages(sessionId));
+    const hasCachedMessages = Array.isArray(cachedMessages) && cachedMessages.length > 0;
+    
+    // Always enable if session exists in list or we have cached messages
+    if (hasSession || hasCachedMessages) {
+      return true;
+    }
+    
+    // Check if sessions query has been loaded at least once
+    const sessionsQueryState = queryClient.getQueryState(chatKeys.sessions());
+    const sessionsListHasLoaded = sessionsQueryState?.status === 'success' || (sessionsQueryState?.dataUpdatedAt ?? 0) > 0;
+    
+    // If sessions list has been loaded and session is not in it, it's likely a temporary ID
+    // Don't fetch messages for temporary IDs (they don't exist on backend yet)
+    if (sessionsListHasLoaded && sessions !== undefined) {
+      // Sessions list has loaded - if session is not in it, it's a temporary ID
+      return false;
+    }
+    
+    // Sessions list hasn't loaded yet - might be a real session on page refresh
+    // Allow fetch to check if it's a real session
+    return true;
   }, [sessionId, queryClient]);
   
   return useQuery({
@@ -47,7 +74,7 @@ export function useSessionMessages(sessionId: string | null) {
         throw error;
       }
     },
-    enabled: !!sessionId && sessionExists, // Only fetch if session exists in sessions list
+    enabled: !!sessionId && sessionExists, // Fetch if we have sessionId and session exists (or we have cache, or just have sessionId)
     staleTime: 1 * 60 * 1000, // 1 minute
     retry: (failureCount, error: any) => {
       // Don't retry on 404 errors (session doesn't exist yet)
@@ -130,12 +157,23 @@ export function useSendChatMessage() {
     onSuccess: (data, variables) => {
       // If this created a new session, invalidate sessions list
       if (data.session_id && !variables.sessionId) {
-        queryClient.invalidateQueries({ queryKey: chatKeys.sessions() });
-        // Also fetch messages for the new session
-        queryClient.invalidateQueries({ queryKey: chatKeys.messages(data.session_id) });
+        // Delay invalidation to allow optimistic updates to be visible
+        setTimeout(() => {
+          queryClient.invalidateQueries({ queryKey: chatKeys.sessions() });
+          // Use refetchQueries to keep cache visible during refetch
+          queryClient.refetchQueries({ 
+            queryKey: chatKeys.messages(data.session_id),
+            type: 'active'
+          });
+        }, 100);
       } else if (data.session_id) {
-        // Update existing session messages - refetch to get the new message
-        queryClient.invalidateQueries({ queryKey: chatKeys.messages(data.session_id) });
+        // Update existing session messages - refetch but keep cache visible
+        setTimeout(() => {
+          queryClient.refetchQueries({ 
+            queryKey: chatKeys.messages(data.session_id),
+            type: 'active'
+          });
+        }, 100);
       }
     },
     // Guest user handling is already done in sendChatMessage function
