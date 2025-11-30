@@ -9,11 +9,16 @@ import {
   getInvoices,
   getPaymentMethods,
   getUpcomingCharges,
+  getPendingBills,
+  getAllBills,
   type Subscription,
   type UsageSummary,
   type Payment,
-  type PaymentMethod
+  type PaymentMethod,
+  type Bill
 } from "@/lib/billing";
+import { BillCard } from "@/components/billing/BillCard";
+import { useAlert } from "@/components/ui/alert";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -23,12 +28,17 @@ import { Badge } from "@/components/ui/badge";
 
 export default function BillingPage() {
   const router = useRouter();
+  const { showAlert, Alert } = useAlert();
   const [subscription, setSubscription] = React.useState<Subscription | null>(null);
   const [usageSummary, setUsageSummary] = React.useState<UsageSummary | null>(null);
   const [billingHistory, setBillingHistory] = React.useState<any[]>([]);
   const [invoices, setInvoices] = React.useState<Payment[]>([]);
   const [paymentMethods, setPaymentMethods] = React.useState<PaymentMethod[]>([]);
   const [upcomingCharge, setUpcomingCharge] = React.useState<any>(null);
+  const [pendingBills, setPendingBills] = React.useState<Bill[]>([]);
+  const [allBills, setAllBills] = React.useState<Bill[]>([]);
+  const [billsFilter, setBillsFilter] = React.useState<"all" | "pending" | "paid" | "overdue" | "cancelled">("all");
+  const [billsLoading, setBillsLoading] = React.useState(false);
   const [loading, setLoading] = React.useState(true);
   const [error, setError] = React.useState<string | null>(null);
   const [activeTab, setActiveTab] = React.useState("subscription");
@@ -46,13 +56,14 @@ export default function BillingPage() {
     setLoading(true);
     setError(null);
     try {
-      const [sub, usage, history, invs, methods, upcoming] = await Promise.allSettled([
+      const [sub, usage, history, invs, methods, upcoming, pending] = await Promise.allSettled([
         getCurrentSubscription().catch(() => null),
         getUsageSummary().catch(() => null),
         getBillingHistory().catch(() => ({ history: [] })),
         getInvoices({ per_page: 10, page: 1 }).catch(() => ({ data: [] })),
         getPaymentMethods().catch(() => ({ payment_methods: [] })),
         getUpcomingCharges().catch(() => null), // Handle 404 gracefully
+        getPendingBills().catch(() => []), // Handle errors gracefully
       ]);
 
       if (sub.status === "fulfilled") setSubscription(sub.value);
@@ -61,12 +72,46 @@ export default function BillingPage() {
       if (invs.status === "fulfilled") setInvoices(invs.value.data || []);
       if (methods.status === "fulfilled") setPaymentMethods(methods.value.payment_methods || []);
       if (upcoming.status === "fulfilled" && upcoming.value) setUpcomingCharge(upcoming.value);
+      if (pending.status === "fulfilled") setPendingBills(pending.value);
     } catch (e: unknown) {
       const message = e instanceof Error ? e.message : "Failed to load billing data";
       setError(message);
     } finally {
       setLoading(false);
     }
+  };
+
+  const loadBills = async (filter: typeof billsFilter) => {
+    setBillsLoading(true);
+    try {
+      const status = filter === "all" ? undefined : filter;
+      const bills = await getAllBills(status);
+      setAllBills(bills);
+    } catch (e: unknown) {
+      const message = e instanceof Error ? e.message : "Failed to load bills";
+      showAlert({
+        title: "Error",
+        message: message,
+        type: "error",
+      });
+    } finally {
+      setBillsLoading(false);
+    }
+  };
+
+  React.useEffect(() => {
+    if (activeTab === "bills") {
+      loadBills(billsFilter);
+    }
+  }, [activeTab, billsFilter]);
+
+  const handlePaymentInitiated = () => {
+    // Refresh pending bills after payment is initiated
+    getPendingBills()
+      .then(setPendingBills)
+      .catch(() => {
+        // Silently fail - user will see updated list on next page load
+      });
   };
 
   if (loading) {
@@ -109,10 +154,31 @@ export default function BillingPage() {
           </div>
         )}
 
+        {/* Pending Bills Section */}
+        {pendingBills.length > 0 && (
+          <Card className="border-warning/50 bg-warning/5">
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2">
+                <span>Pending Bills</span>
+                <Badge variant="secondary">{pendingBills.length}</Badge>
+              </CardTitle>
+              <CardDescription>
+                You have {pendingBills.length} pending bill{pendingBills.length !== 1 ? "s" : ""} that need payment.
+              </CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-4">
+              {pendingBills.map((bill) => (
+                <BillCard key={bill.id} bill={bill} onPaymentInitiated={handlePaymentInitiated} />
+              ))}
+            </CardContent>
+          </Card>
+        )}
+
         <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
-          <TabsList className="grid w-full grid-cols-2 sm:grid-cols-4 mb-6">
+          <TabsList className="grid w-full grid-cols-2 sm:grid-cols-5 mb-6">
             <TabsTrigger value="subscription" className="text-xs sm:text-sm">Subscription</TabsTrigger>
             <TabsTrigger value="usage" className="text-xs sm:text-sm">Usage</TabsTrigger>
+            <TabsTrigger value="bills" className="text-xs sm:text-sm">Bills</TabsTrigger>
             <TabsTrigger value="invoices" className="text-xs sm:text-sm">Invoices</TabsTrigger>
             <TabsTrigger value="payment-methods" className="text-xs sm:text-sm">Payment Methods</TabsTrigger>
           </TabsList>
@@ -321,6 +387,71 @@ export default function BillingPage() {
             )}
           </TabsContent>
 
+          {/* Bills Tab */}
+          <TabsContent value="bills" className="space-y-4">
+            <div className="flex flex-wrap gap-2 mb-4">
+              <Button
+                variant={billsFilter === "all" ? "default" : "outline"}
+                size="sm"
+                onClick={() => setBillsFilter("all")}
+              >
+                All
+              </Button>
+              <Button
+                variant={billsFilter === "pending" ? "default" : "outline"}
+                size="sm"
+                onClick={() => setBillsFilter("pending")}
+              >
+                Pending
+              </Button>
+              <Button
+                variant={billsFilter === "paid" ? "default" : "outline"}
+                size="sm"
+                onClick={() => setBillsFilter("paid")}
+              >
+                Paid
+              </Button>
+              <Button
+                variant={billsFilter === "overdue" ? "default" : "outline"}
+                size="sm"
+                onClick={() => setBillsFilter("overdue")}
+              >
+                Overdue
+              </Button>
+              <Button
+                variant={billsFilter === "cancelled" ? "default" : "outline"}
+                size="sm"
+                onClick={() => setBillsFilter("cancelled")}
+              >
+                Cancelled
+              </Button>
+            </div>
+
+            {billsLoading ? (
+              <Card>
+                <CardContent className="py-8">
+                  <div className="space-y-3">
+                    <Skeleton className="h-32 w-full" />
+                    <Skeleton className="h-32 w-full" />
+                    <Skeleton className="h-32 w-full" />
+                  </div>
+                </CardContent>
+              </Card>
+            ) : allBills.length > 0 ? (
+              <div className="space-y-4">
+                {allBills.map((bill) => (
+                  <BillCard key={bill.id} bill={bill} onPaymentInitiated={handlePaymentInitiated} />
+                ))}
+              </div>
+            ) : (
+              <Card>
+                <CardContent className="py-8 text-center text-sm text-muted-foreground">
+                  No bills found.
+                </CardContent>
+              </Card>
+            )}
+          </TabsContent>
+
           {/* Payment Methods Tab */}
           <TabsContent value="payment-methods" className="space-y-4">
             {paymentMethods.length > 0 ? (
@@ -362,6 +493,7 @@ export default function BillingPage() {
           </TabsContent>
         </Tabs>
       </div>
+      {Alert}
     </main>
   );
 }

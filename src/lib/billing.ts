@@ -1089,3 +1089,106 @@ export async function getUpcomingPayments(): Promise<UpcomingPayment[]> {
     days_until_payment: item.days_until_payment,
   }));
 }
+
+// ==================== BILLS ====================
+
+export interface Bill {
+  id: number;
+  type: "renewal" | "renewal_failed";
+  status: "pending" | "paid" | "overdue" | "cancelled";
+  amount: number;
+  currency: string;
+  due_date: string;
+  paid_at?: string | null;
+  description: string;
+  plan_name: string;
+  subscription_id?: number;
+  payment_id?: number | null;
+  is_overdue: boolean;
+  can_pay: boolean;
+  days_until_due?: number;
+  metadata?: {
+    plan_id?: number;
+    plan_name?: string;
+    payment_method?: string;
+    billing_cycle?: string;
+    [key: string]: unknown;
+  };
+  created_at: string;
+  updated_at?: string;
+}
+
+export interface PendingBillsResponse {
+  pending_bills: Bill[];
+}
+
+export interface BillsResponse {
+  bills: Bill[];
+}
+
+export interface BillResponse {
+  bill: Bill;
+}
+
+export interface PayBillResponse {
+  message: string;
+  payment_id: number;
+  payment_reference: string;
+  checkout_url: string;
+  bill_id: number;
+}
+
+/**
+ * Get all pending bills that need payment
+ */
+export async function getPendingBills(): Promise<Bill[]> {
+  const region = getUserRegion();
+  const response = await apiFetch<PendingBillsResponse>(`/${region}/bills/pending`, {
+    method: "GET",
+    auth: true,
+  });
+  return response.pending_bills;
+}
+
+/**
+ * Get all bills with optional status filter
+ */
+export async function getAllBills(status?: "pending" | "paid" | "overdue" | "cancelled"): Promise<Bill[]> {
+  const region = getUserRegion();
+  const params = new URLSearchParams();
+  if (status) params.append("status", status);
+  const query = params.toString();
+  const response = await apiFetch<BillsResponse>(`/${region}/bills${query ? `?${query}` : ""}`, {
+    method: "GET",
+    auth: true,
+  });
+  return response.bills;
+}
+
+/**
+ * Get detailed information about a specific bill
+ */
+export async function getBill(billId: number): Promise<Bill> {
+  const region = getUserRegion();
+  const response = await apiFetch<BillResponse>(`/${region}/bills/${billId}`, {
+    method: "GET",
+    auth: true,
+  });
+  return response.bill;
+}
+
+/**
+ * Initiate payment for a bill
+ */
+export async function payBill(
+  billId: number,
+  paymentMethod?: string
+): Promise<PayBillResponse> {
+  const region = getUserRegion();
+  const response = await apiFetch<PayBillResponse>(`/${region}/bills/${billId}/pay`, {
+    method: "POST",
+    body: paymentMethod ? { payment_method: paymentMethod } : {},
+    auth: true,
+  });
+  return response;
+}

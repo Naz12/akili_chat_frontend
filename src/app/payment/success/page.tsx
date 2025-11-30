@@ -114,10 +114,45 @@ function PaymentSuccessContent() {
             }
             return;
           }
+          
+          // Check if subscription is active even though payment shows pending
+          // This handles backend issue where payment status isn't updated but subscription is activated
+          try {
+            const sub = await getCurrentSubscription();
+            if (sub && sub.is_active) {
+              // Subscription is active, treat payment as successful even if status is pending
+              setPayment({
+                ...statusPayment,
+                status: "success" as const,
+              });
+              setSubscription(sub);
+              setError(null);
+              return;
+            }
+          } catch (e) {
+            console.warn("Failed to fetch subscription:", e);
+          }
+          
           // Still pending, start polling
           setPayment(statusPayment);
         } catch (e) {
-          // If status check fails, use verification data
+          // If status check fails, try to check subscription anyway
+          try {
+            const sub = await getCurrentSubscription();
+            if (sub && sub.is_active) {
+              // Subscription is active, treat payment as successful
+              setPayment({
+                ...paymentData,
+                status: "success" as const,
+              });
+              setSubscription(sub);
+              setError(null);
+              return;
+            }
+          } catch (subError) {
+            console.warn("Failed to fetch subscription:", subError);
+          }
+          // If subscription check fails, use verification data
           setPayment(paymentData);
         }
         
@@ -136,6 +171,23 @@ function PaymentSuccessContent() {
       try {
         const { payment: paymentData } = await getPaymentStatus(refToUse);
         setPayment(paymentData);
+        
+        // Check if subscription is active even if payment verification failed
+        // This handles backend issue where payment status isn't updated but subscription is activated
+        try {
+          const sub = await getCurrentSubscription();
+          if (sub && sub.is_active) {
+            // Subscription is active, treat payment as successful
+            setPayment({
+              ...paymentData,
+              status: "success" as const,
+            });
+            setSubscription(sub);
+            setError(null);
+          }
+        } catch (subError) {
+          console.warn("Failed to fetch subscription:", subError);
+        }
       } catch {
         // Ignore fallback errors
       }
@@ -165,7 +217,25 @@ function PaymentSuccessContent() {
           }
         }
       } else if (result.payment.status === "pending") {
-        // Still pending after polling, show message
+        // Still pending after polling, check if subscription is active
+        // This handles backend issue where payment status isn't updated but subscription is activated
+        try {
+          const sub = await getCurrentSubscription();
+          if (sub && sub.is_active) {
+            // Subscription is active, treat payment as successful
+            setPayment({
+              ...result.payment,
+              status: "success" as const,
+            });
+            setSubscription(sub);
+            setError(null);
+            return;
+          }
+        } catch (e) {
+          console.warn("Failed to fetch subscription:", e);
+        }
+        
+        // Still pending and subscription not active, show message
         setPayment(result.payment);
         setError("Payment is still processing. Your subscription will be activated shortly.");
       } else {
@@ -174,6 +244,28 @@ function PaymentSuccessContent() {
       }
     } catch (error) {
       console.error("Polling error:", error);
+      // Even on error, check if subscription is active as fallback
+      try {
+        const sub = await getCurrentSubscription();
+        if (sub && sub.is_active) {
+          // Try to get payment data first
+          try {
+            const { payment: paymentData } = await getPaymentStatus(paymentRef);
+            setPayment({
+              ...paymentData,
+              status: "success" as const,
+            });
+          } catch {
+            // If we can't get payment data, just show subscription as active
+            setPayment(null);
+          }
+          setSubscription(sub);
+          setError(null);
+          return;
+        }
+      } catch (e) {
+        console.warn("Failed to fetch subscription:", e);
+      }
       setError("Failed to check payment status. Please try again or contact support.");
     } finally {
       setVerifying(false);
