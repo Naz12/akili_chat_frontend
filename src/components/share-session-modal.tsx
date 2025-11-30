@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import { createPortal } from "react-dom";
 import { X, Mail, User } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -74,19 +75,45 @@ export function ShareSessionModal({
     setIsSharing(true);
 
     try {
-      const payload: ShareSessionRequest = {
-        ...(shareMethod === "email" 
-          ? { email: email.trim() }
-          : { user_id: parseInt(userId.trim(), 10) }
-        ),
-        ...(message.trim() && { message: message.trim() }),
-      };
+      // Build payload with proper validation
+      const payload: ShareSessionRequest = {};
+      
+      if (shareMethod === "email") {
+        const trimmedEmail = email.trim();
+        if (trimmedEmail) {
+          payload.email = trimmedEmail;
+        }
+      } else {
+        const parsedUserId = parseInt(userId.trim(), 10);
+        if (!isNaN(parsedUserId) && parsedUserId > 0) {
+          payload.user_id = parsedUserId;
+        }
+      }
+
+      // Add optional message
+      const trimmedMessage = message.trim();
+      if (trimmedMessage) {
+        payload.message = trimmedMessage;
+      }
+
+      // Ensure at least one identifier is present
+      if (!payload.email && !payload.user_id) {
+        setError("Please provide either an email address or user ID");
+        setIsSharing(false);
+        return;
+      }
 
       await shareChatSession(sessionId, payload);
       onSuccess?.();
       onClose();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to share session");
+      const errorMessage = err instanceof Error ? err.message : "Failed to share session";
+      // Show more detailed error message for validation errors
+      if (errorMessage.includes("422") || errorMessage.includes("validation") || errorMessage.includes("required")) {
+        setError(errorMessage);
+      } else {
+        setError(errorMessage || "Failed to share session. Please check your input and try again.");
+      }
     } finally {
       setIsSharing(false);
     }
@@ -96,22 +123,27 @@ export function ShareSessionModal({
     ? email.trim() && validateEmail(email.trim())
     : userId.trim() && !isNaN(parseInt(userId.trim(), 10)) && parseInt(userId.trim(), 10) > 0;
 
-  if (!open) return null;
+  const [mounted, setMounted] = React.useState(false);
 
-  return (
-    <div
-      className="fixed inset-0 z-50 flex items-center justify-center"
-      onClick={(e) => {
-        if (e.target === e.currentTarget) {
-          onClose();
-        }
-      }}
-    >
-      {/* Overlay */}
-      <div className="fixed inset-0 bg-black/50 backdrop-blur-sm" />
+  React.useEffect(() => {
+    setMounted(true);
+  }, []);
+
+  if (!open || !mounted) return null;
+
+  const modalContent = (
+    <div className="fixed inset-0 z-[9999] flex items-center justify-center p-4">
+      {/* Overlay - clickable to close */}
+      <div 
+        className="fixed inset-0 bg-black/50 backdrop-blur-sm"
+        onClick={onClose}
+      />
 
       {/* Modal */}
-      <div className="relative z-50 w-full max-w-md mx-4 bg-background border border-border rounded-lg shadow-lg max-h-[90vh] overflow-hidden flex flex-col">
+      <div 
+        className="relative z-[10000] w-full max-w-md bg-background border border-border rounded-lg shadow-2xl max-h-[90vh] overflow-hidden flex flex-col"
+        onClick={(e) => e.stopPropagation()}
+      >
         {/* Header */}
         <div className="flex items-center justify-between p-4 border-b border-border">
           <h2 className="text-lg font-semibold">Share Chat Session</h2>
@@ -271,5 +303,7 @@ export function ShareSessionModal({
       </div>
     </div>
   );
+
+  return createPortal(modalContent, document.body);
 }
 

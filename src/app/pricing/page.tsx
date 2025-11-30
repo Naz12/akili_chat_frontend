@@ -3,9 +3,10 @@
 import * as React from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { 
-  listPlans, 
-  createPayment, 
-  verifyPayment,
+  getAllPlans,
+  createSubscription,
+  createPayment,
+  getPaymentStatus,
   type Plan, 
   type PlansResponse 
 } from "@/lib/billing";
@@ -30,14 +31,14 @@ export default function PricingPage() {
     setVerifying(true);
     setError(null);
     try {
-      const { verified, payment } = await verifyPayment(reference, region);
+      const { payment } = await getPaymentStatus(reference);
       
       // Clean up sessionStorage
       if (typeof window !== "undefined") {
         sessionStorage.removeItem("pending_payment_ref");
       }
       
-      if (verified && payment.status === "success") {
+      if (payment.status === "success") {
         // Payment successful, redirect to chat after a short delay
         setTimeout(() => {
           router.push("/chat");
@@ -61,7 +62,7 @@ export default function PricingPage() {
     } finally {
       setVerifying(false);
     }
-  }, [verifying, region, router]);
+  }, [verifying, router]);
 
   // Handle payment verification on return from payment gateway
   React.useEffect(() => {
@@ -97,7 +98,7 @@ export default function PricingPage() {
     let mounted = true;
     (async () => {
       try {
-        const data: PlansResponse = await listPlans();
+        const data: PlansResponse = await getAllPlans();
         if (mounted) {
           setPlans(data.plans);
           setCurrency(data.currency || "USD");
@@ -125,35 +126,27 @@ export default function PricingPage() {
         throw new Error("Plan not found");
       }
 
-      // Use the plan's currency, fallback to global currency if not set
-      const planCurrency = (selectedPlan.currency || currency).toUpperCase();
-      const provider = planCurrency === "ETB" ? "chapa" : "stripe";
-      
-      // Build redirect URLs
-      const baseUrl = typeof window !== "undefined" ? window.location.origin : "";
-      const successUrl = `${baseUrl}/payment/success`;
-      const cancelUrl = `${baseUrl}/payment/cancel`;
-      const returnUrl = `${baseUrl}/payment/success`;
-      
-      const { payment } = await createPayment({
-        plan_id: planId,
-        currency: planCurrency,
-        provider,
-        description: `Subscription for plan ${selectedPlan.name}`,
-        success_url: successUrl,
-        cancel_url: cancelUrl,
-        return_url: returnUrl,
-      }, region);
+      // Use createSubscription for subscription-based plans
+      // For free plans, subscription is created immediately
+      // For paid plans, payment is initiated
+      const result = await createSubscription(Number(planId));
 
-      if (payment.checkout_url) {
+      if (result.payment && result.payment.checkout_url) {
+        // Paid plan - redirect to payment gateway
         // Store payment reference in sessionStorage for verification on return
         if (typeof window !== "undefined") {
-          sessionStorage.setItem("pending_payment_ref", payment.reference);
+          sessionStorage.setItem("pending_payment_ref", result.payment.reference);
         }
         // Redirect to payment gateway
-        window.location.href = payment.checkout_url;
+        window.location.href = result.payment.checkout_url;
+      } else if (result.subscription) {
+        // Free plan - subscription created immediately
+        // Redirect to chat
+        setTimeout(() => {
+          router.push("/chat");
+        }, 1000);
       } else {
-        throw new Error("No checkout URL received from payment gateway");
+        throw new Error("Unexpected response from subscription creation");
       }
     } catch (e: unknown) {
       const message = e instanceof Error ? e.message : "Failed to start checkout";

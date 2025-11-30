@@ -7,7 +7,7 @@ import { logout, changePassword } from "@/lib/auth";
 import { UserAvatar } from "@/components/user-avatar";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import { getSubscription, type Subscription } from "@/lib/billing";
+import { getCurrentSubscription, getQuotaStatus, type Subscription, type QuotaStatus } from "@/lib/billing";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { useAuth } from "@/components/auth-provider";
@@ -23,6 +23,7 @@ export default function ProfilePage() {
   const { t } = useI18n();
   const [isSubmitting, setIsSubmitting] = React.useState(false);
   const [subscription, setSubscription] = React.useState<Subscription | null>(null);
+  const [quotaStatus, setQuotaStatus] = React.useState<QuotaStatus | null>(null);
   const [subLoading, setSubLoading] = React.useState(true);
   const [subError, setSubError] = React.useState<string | null>(null);
   
@@ -43,8 +44,14 @@ export default function ProfilePage() {
     let mounted = true;
     (async () => {
       try {
-        const data = await getSubscription();
-        if (mounted) setSubscription(data);
+        const [sub, quota] = await Promise.allSettled([
+          getCurrentSubscription().catch(() => null),
+          getQuotaStatus().catch(() => null),
+        ]);
+        if (mounted) {
+          if (sub.status === "fulfilled") setSubscription(sub.value);
+          if (quota.status === "fulfilled") setQuotaStatus(quota.value);
+        }
       } catch (e: unknown) {
         const message = e instanceof Error ? e.message : "";
         if (mounted) setSubError(message);

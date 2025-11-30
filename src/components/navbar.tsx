@@ -90,8 +90,8 @@ export function Navbar({ onToggleSidebar, sidebarOpen }: { onToggleSidebar?: () 
     <header className="sticky top-0 z-40 w-full nav-polished safe-area-inset-top border-b-0">
       <div className="container-mobile mx-auto flex mobile-header-height items-center mobile-gap">
         <div className="flex items-center gap-2 flex-1 min-w-0">
-          {/* Sidebar toggle button - only show when sidebar is closed */}
-          {isLoggedIn && !sidebarOpen && (
+          {/* Sidebar toggle button - show when sidebar is closed (for all users) */}
+          {!sidebarOpen && onToggleSidebar && (
             <TooltipProvider>
               <Tooltip>
                 <TooltipTrigger asChild>
@@ -107,8 +107,8 @@ export function Navbar({ onToggleSidebar, sidebarOpen }: { onToggleSidebar?: () 
             </TooltipProvider>
           )}
           <Link href={brandHref} className="flex items-center gap-2">
-            {/* Show logo only when sidebar is closed or user is not logged in */}
-            {(!isLoggedIn || !sidebarOpen) && (
+            {/* Show logo when sidebar is closed */}
+            {!sidebarOpen && (
               <>
                 <Image
                   src="/logo 1.jpg"
@@ -128,7 +128,7 @@ export function Navbar({ onToggleSidebar, sidebarOpen }: { onToggleSidebar?: () 
                 />
               </>
             )}
-            {isLoggedIn && sidebarOpen && (
+            {sidebarOpen && (
               <span className="sr-only">Akili</span>
             )}
           </Link>

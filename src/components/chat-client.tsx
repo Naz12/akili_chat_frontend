@@ -60,6 +60,20 @@ function useAssistant() {
         suggestions: res.suggestions,
         trace: res.trace
       };
+    } catch (error) {
+      const errorMessage = error instanceof Error ? error.message : String(error);
+      const is500 = errorMessage.includes("500") || errorMessage.includes("Internal Server Error");
+      const is401 = errorMessage.includes("401") || errorMessage.includes("Unauthorized");
+      const is403 = errorMessage.includes("403") || errorMessage.includes("Forbidden");
+      
+      // Show user-friendly error message
+      if (is500) {
+        throw new Error("Server error. Please try again in a moment. If the problem persists, contact support.");
+      } else if (is401 || is403) {
+        throw new Error("Authentication required. Please refresh the page or log in again.");
+      } else {
+        throw error;
+      }
     } finally {
       setIsThinking(false);
     }
@@ -104,7 +118,7 @@ export default function ChatClient() {
   const [activeId, setActiveId] = React.useState<string | null>(null);
   const [isLoadingMessages, setIsLoadingMessages] = React.useState(false);
   const { isThinking, send } = useAssistant();
-  const { upsertSession } = useChatSessions();
+  const { upsertSession, sessions: contextSessions } = useChatSessions();
   const [replyTo, setReplyTo] = React.useState<ChatMessage | null>(null);
   const [user, setUser] = React.useState<ReturnType<typeof getStoredUser>>(null);
   const chatInputRef = React.useRef<{ focus: () => void }>(null);
@@ -245,6 +259,13 @@ export default function ChatClient() {
         }
       }
     } catch (err: unknown) {
+      // Remove the user message since sending failed
+      setChats((prev) => prev.map((c) => 
+        c.id === activeId 
+          ? { ...c, messages: c.messages.filter((m) => m.id !== userMsg.id) }
+          : c
+      ));
+      
       let message = "Failed to get response.";
       if (err instanceof Error) {
         message = err.message;
@@ -253,8 +274,12 @@ export default function ChatClient() {
           message = "Connection error: The server is not allowing requests from this domain. Please contact support.";
         } else if (message.includes("Network error") || message.includes("Failed to fetch")) {
           message = "Network error: Please check your internet connection and try again.";
-        } else if (message.includes("500")) {
+        } else if (message.includes("500") || message.includes("Internal Server Error")) {
           message = "Server error: The server encountered an error. Please try again later.";
+        } else if (message.includes("401") || message.includes("Unauthorized")) {
+          message = "Authentication required. Please refresh the page or log in again.";
+        } else if (message.includes("403") || message.includes("Forbidden")) {
+          message = "You don't have permission to perform this action.";
         }
       }
       const aiMsg: ChatMessage = { id: crypto.randomUUID(), role: "assistant", content: `⚠️ ${message}` };
@@ -282,24 +307,36 @@ export default function ChatClient() {
             };
           }),
         }));
+        // Load existing sessions
         if (mapped.length > 0) {
           setChats(mapped);
-        } else {
-          // No sessions yet: create a fresh local chat so UI is visible
-          const id = (typeof crypto !== "undefined" && crypto.randomUUID) ? crypto.randomUUID() : Math.random().toString(36).slice(2);
-          const fresh: Chat = { id, title: "New Chat", messages: [] };
-          setChats([fresh]);
-          setActiveId(id);
         }
+        
         const params = new URLSearchParams(window.location.search);
         const idParam = params.get("c");
+        
+        // If there's a specific session ID in URL, open it
         if (idParam && (mapped.length ? mapped.some((c) => c.id === idParam) : idParam)) {
           setActiveId(idParam);
-        } else if (mapped.length > 0) {
-          setActiveId(mapped[0]?.id ?? null);
+        } else if (!idParam) {
+          // No session ID in URL - create a new chat
+          const id = (typeof crypto !== "undefined" && crypto.randomUUID) ? crypto.randomUUID() : Math.random().toString(36).slice(2);
+          const fresh: Chat = { id, title: "New Chat", messages: [] };
+          setChats((prev) => {
+            const exists = prev.find((c) => c.id === id);
+            if (exists) return prev;
+            return [fresh, ...prev];
+          });
+          setActiveId(id);
+          // Update URL to include the new chat ID
+          try { router.replace(`/chat?c=${id}`); } catch {}
         }
-      } catch {
-        // ignore; user may have no sessions
+      } catch (error) {
+        // Log error for debugging
+        const errorMessage = error instanceof Error ? error.message : String(error);
+        console.warn("Failed to load chat sessions in ChatClient:", errorMessage);
+        
+        // Create a new chat session for the user
         const id = (typeof crypto !== "undefined" && crypto.randomUUID) ? crypto.randomUUID() : Math.random().toString(36).slice(2);
         const fresh: Chat = { id, title: "New Chat", messages: [] };
         setChats([fresh]);
@@ -322,6 +359,62 @@ export default function ChatClient() {
         setActiveId(id);
         return;
       }
+    }
+    
+    // Check if session exists in context (from sidebar) - this means it exists on the backend
+    const contextSession = contextSessions.find((s) => s.id === id);
+    
+    if (contextSession) {
+      // Session exists on backend - use messages from context if available
+      if (contextSession.messages && contextSession.messages.length > 0) {
+        const mapped = contextSession.messages.map((m) => {
+          const parsed = parseQuotedMessage(m.content);
+          return { 
+            id: String(m.id), 
+            role: m.role as ChatMessage["role"], 
+            content: parsed.content,
+            quotedMessage: parsed.quotedMessage
+          };
+        });
+        setChats((prev) => {
+          const exists = prev.find((c) => c.id === id);
+          if (exists) {
+            return prev.map((c) => (c.id === id ? { ...c, sessionId: id, messages: mapped, title: contextSession.title || c.title } : c));
+          }
+          return [{ id, title: contextSession.title || "Chat", sessionId: id, messages: mapped }, ...prev];
+        });
+        setActiveId(id);
+        return;
+      }
+    }
+    
+    // Check if this is a new chat (exists locally but not in context and has no messages)
+    // New chats don't exist on the backend yet, so don't try to fetch messages
+    if (existingChat && existingChat.messages.length === 0 && !contextSession) {
+      // This is a new chat that hasn't been sent to backend yet - just set it as active, don't fetch messages
+      setActiveId(id);
+      return;
+    }
+    
+    // If chat exists locally with no messages but also not in context, it's a new chat
+    if (existingChat && existingChat.messages.length === 0 && !existingChat.sessionId && !contextSession) {
+      // New chat - don't fetch, just set as active
+      setActiveId(id);
+      return;
+    }
+    
+    // If chat doesn't exist locally AND doesn't exist in context, it's a new chat
+    // This happens when app-shell.tsx creates a new chat and navigates before the chat is in local state
+    if (!existingChat && !contextSession) {
+      // This is a new chat - create it locally and don't fetch messages
+      const newChat: Chat = { id, title: "New Chat", messages: [] };
+      setChats((prev) => {
+        const exists = prev.find((c) => c.id === id);
+        if (exists) return prev;
+        return [newChat, ...prev];
+      });
+      setActiveId(id);
+      return;
     }
     
     setActiveId(id);
@@ -349,11 +442,81 @@ export default function ChatClient() {
         });
         setIsLoadingMessages(false);
       } catch (error) {
-        // If 404 or error, check if we have it in local state (newly created session)
         if (cancelled) return;
+        
+        // Extract error message once
+        const errorMessage = error instanceof Error ? error.message : String(error);
+        
+        // First, check if we have messages in context (from sidebar)
+        const contextSession = contextSessions.find((s) => s.id === id);
+        if (contextSession && contextSession.messages && contextSession.messages.length > 0) {
+          // Use messages from context as fallback
+          const mapped = contextSession.messages.map((m) => {
+            const parsed = parseQuotedMessage(m.content);
+            return { 
+              id: String(m.id), 
+              role: m.role as ChatMessage["role"], 
+              content: parsed.content,
+              quotedMessage: parsed.quotedMessage
+            };
+          });
+          setChats((prev) => {
+            const exists = prev.find((c) => c.id === id);
+            if (exists) {
+              return prev.map((c) => (c.id === id ? { ...c, sessionId: id, messages: mapped, title: contextSession.title || c.title } : c));
+            }
+            return [{ id, title: contextSession.title || "Chat", sessionId: id, messages: mapped }, ...prev];
+          });
+          setIsLoadingMessages(false);
+          return;
+        }
+        
+        // Handle 401 (Unauthorized) - token expired or invalid
+        if (errorMessage.includes("401") || errorMessage.includes("Unauthorized")) {
+          // Token expired - check if we have local data
+          const localChat = chats.find((c) => c.id === id);
+          if (localChat && localChat.messages.length > 0) {
+            // Use local data if available
+            setIsLoadingMessages(false);
+            return;
+          }
+          // No local data - create empty chat (user may need to log in again)
+          const newChat: Chat = { id, title: "New Chat", messages: [] };
+          setChats((prev) => {
+            const exists = prev.find((c) => c.id === id);
+            if (exists) return prev;
+            return [newChat, ...prev];
+          });
+          setIsLoadingMessages(false);
+          return;
+        }
+        
+        // Handle 404 or other errors - check if we have it in local state (newly created session)
+        const is404 = errorMessage.includes("404") || errorMessage.includes("Not Found");
+        
+        // For 404s on new sessions, this is expected - suppress console error
+        if (is404) {
+          const localChat = chats.find((c) => c.id === id);
+          if (localChat && localChat.messages.length > 0) {
+            // We have it locally, don't create a new empty chat
+            setIsLoadingMessages(false);
+            return;
+          }
+          // New session that doesn't exist on backend yet - this is normal
+          const newChat: Chat = { id, title: "New Chat", messages: [] };
+          setChats((prev) => {
+            const exists = prev.find((c) => c.id === id);
+            if (exists) return prev;
+            return [newChat, ...prev];
+          });
+          setIsLoadingMessages(false);
+          return;
+        }
+        
+        // For other errors, log but don't crash
+        console.warn("Error loading messages:", error);
         const localChat = chats.find((c) => c.id === id);
         if (localChat && localChat.messages.length > 0) {
-          // We have it locally, don't create a new empty chat
           setIsLoadingMessages(false);
           return;
         }
@@ -368,7 +531,7 @@ export default function ChatClient() {
       }
     })();
     return () => { cancelled = true; };
-  }, [searchParams]); // Removed chats from dependencies to prevent re-fetching when chats update
+  }, [searchParams, contextSessions]); // Include contextSessions to use messages from sidebar
 
   const messagesEndRef = React.useRef<HTMLDivElement | null>(null);
   const didMountRef = React.useRef(false);

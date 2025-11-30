@@ -50,12 +50,13 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   }, []);
 
   // Auto-open sidebar when user logs in (desktop only)
+  // Also allow guest users to access sidebar
   React.useEffect(() => {
-    if (isLoggedIn && !hasAutoOpened && !isLoading && mounted && !isMobile) {
+    if (!hasAutoOpened && !isLoading && mounted && !isMobile) {
       setSidebarOpen(true);
       setHasAutoOpened(true);
     }
-  }, [isLoggedIn, hasAutoOpened, isLoading, mounted, isMobile]);
+  }, [hasAutoOpened, isLoading, mounted, isMobile]);
 
   // Close sidebar on mobile when navigating to profile page
   React.useEffect(() => {
@@ -71,7 +72,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     // Generate a new chat ID and navigate to it
     const newChatId = crypto.randomUUID();
     try { router.push(`/chat?c=${newChatId}`); } catch {}
-    setSidebarOpen(false);
+    // Close sidebar on mobile so chat area is visible (desktop sidebar doesn't cover chat area)
+    if (isMobile) {
+      setSidebarOpen(false);
+    }
   };
 
   // Keyboard shortcuts
@@ -88,9 +92,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       ctrlKey: true,
       metaKey: true,
       action: () => {
-        if (isLoggedIn) {
-          setSidebarOpen(prev => !prev);
-        }
+        // Allow sidebar toggle for all users (authenticated and guest)
+        setSidebarOpen(prev => !prev);
       },
       description: "Toggle sidebar"
     },
@@ -103,17 +106,17 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       },
       description: "Close sidebar"
     }
-  ], isLoggedIn);
+  ], true); // Enable keyboard shortcuts for all users
 
-  // Swipe gesture support for mobile sidebar
+  // Swipe gesture support for mobile sidebar (available for all users)
   useSwipeElement(containerRef, {
     onSwipeRight: () => {
-      if (isLoggedIn && !sidebarOpen) {
+      if (!sidebarOpen) {
         setSidebarOpen(true);
       }
     },
     onSwipeLeft: () => {
-      if (isLoggedIn && sidebarOpen) {
+      if (sidebarOpen) {
         setSidebarOpen(false);
       }
     },
@@ -136,9 +139,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     <ChatSessionsProvider>
       <NavigationLoading />
       <div ref={containerRef} className="flex h-screen w-full mobile-full-height overflow-hidden">
-        {isLoggedIn && (
-          <Sidebar open={sidebarOpen} onClose={() => setSidebarOpen(false)} onNewChat={handleNewChat} />
-        )}
+        {/* Sidebar available for both authenticated and guest users */}
+        <Sidebar open={sidebarOpen} onClose={() => setSidebarOpen(false)} onNewChat={handleNewChat} />
         <div className="flex flex-1 flex-col min-w-0 overflow-hidden">
           <Navbar onToggleSidebar={() => setSidebarOpen((v) => !v)} sidebarOpen={sidebarOpen} />
           

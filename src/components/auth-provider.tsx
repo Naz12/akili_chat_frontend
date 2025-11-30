@@ -2,6 +2,7 @@
 
 import * as React from "react";
 import { getStoredUser, type User } from "@/lib/auth";
+import { isUserLoggedIn, getCurrentUser } from "@/lib/auth-state";
 
 interface AuthContextType {
   user: User | null;
@@ -22,8 +23,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   // Initialize auth state on mount
   React.useEffect(() => {
     setMounted(true);
-    const storedUser = getStoredUser();
-    setUser(storedUser);
+    // Use centralized auth state check (checks both user AND token)
+    const currentUser = getCurrentUser();
+    setUser(currentUser);
     setIsLoading(false);
   }, []);
 
@@ -36,11 +38,13 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const refreshUser = React.useCallback(() => {
-    const storedUser = getStoredUser();
-    setUser(storedUser);
+    // Use centralized auth state check
+    const currentUser = getCurrentUser();
+    setUser(currentUser);
   }, []);
 
-  const isLoggedIn = mounted && !!user;
+  // Use centralized auth state check (checks both user AND token)
+  const isLoggedIn = mounted && isUserLoggedIn();
 
   const value = React.useMemo(
     () => ({
