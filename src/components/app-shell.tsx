@@ -25,6 +25,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const containerRef = React.useRef<HTMLDivElement>(null);
   const prevPathnameRef = React.useRef<string>(pathname);
   const isProfilePage = pathname === '/profile';
+  const isPricingPage = pathname === '/pricing';
+  const isBillingPage = pathname === '/billing';
+  const isScrollablePage = isProfilePage || isPricingPage || isBillingPage;
   const isMobile = useIsMobile();
 
   // Browser navigation handling
@@ -146,8 +149,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           
           <DeepLinkHandler>
             <div className={cn(
-              "flex-1 min-h-0 overflow-hidden",
-              isProfilePage && "h-full overflow-y-auto"
+              "flex-1 min-h-0",
+              isScrollablePage ? "overflow-y-auto" : "overflow-hidden"
             )}>
               {children}
             </div>

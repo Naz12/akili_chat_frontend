@@ -2,14 +2,15 @@
 
 import * as React from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { verifyPayment, getPaymentStatus, getPaymentHistory, getSubscription, pollPaymentStatus, type Payment, type Subscription } from "@/lib/billing";
+import { Suspense } from "react";
+import { verifyPayment, getPaymentStatus, getPaymentHistory, getCurrentSubscription, pollPaymentStatus, type Payment, type Subscription } from "@/lib/billing";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { CheckCircle2, Loader2, AlertCircle } from "lucide-react";
 import Link from "next/link";
 
-export default function PaymentSuccessPage() {
+function PaymentSuccessContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const [verifying, setVerifying] = React.useState(true);
@@ -63,7 +64,10 @@ export default function PaymentSuccessPage() {
       await verifyPaymentStatus(finalReference);
     };
 
-    initializePayment();
+    if (urlReference || !paymentReference) {
+      initializePayment();
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [urlReference]);
 
   const verifyPaymentStatus = async (paymentRef?: string) => {
@@ -75,15 +79,15 @@ export default function PaymentSuccessPage() {
 
     try {
       // Try to verify the payment
-      const { verified, payment: paymentData } = await verifyPayment(refToUse, undefined, provider);
+      const { payment: paymentData } = await verifyPayment(refToUse);
 
-      if (verified && paymentData.status === "success") {
+      if (paymentData.status === "success") {
         setPayment(paymentData);
         
         // Fetch subscription if payment was for a plan
         if (paymentData.amount > 0) {
           try {
-            const sub = await getSubscription();
+            const sub = await getCurrentSubscription();
             setSubscription(sub);
           } catch (e) {
             // Subscription fetch is optional, don't fail if it errors
@@ -102,7 +106,7 @@ export default function PaymentSuccessPage() {
             // Fetch subscription
             if (statusPayment.amount > 0) {
               try {
-                const sub = await getSubscription();
+                const sub = await getCurrentSubscription();
                 setSubscription(sub);
               } catch (e) {
                 console.warn("Failed to fetch subscription:", e);
@@ -154,7 +158,7 @@ export default function PaymentSuccessPage() {
         // Fetch subscription if payment was for a plan
         if (result.payment.amount > 0) {
           try {
-            const sub = await getSubscription();
+            const sub = await getCurrentSubscription();
             setSubscription(sub);
           } catch (e) {
             console.warn("Failed to fetch subscription:", e);
@@ -187,42 +191,44 @@ export default function PaymentSuccessPage() {
 
   if (!paymentReference && !urlReference) {
     return (
-      <div className="min-h-dvh flex items-center justify-center p-4">
-        <Card className="w-full max-w-md">
-          <CardHeader>
-            <CardTitle className="flex items-center gap-2 text-destructive">
-              <AlertCircle className="h-5 w-5" />
-              Invalid Payment Reference
-            </CardTitle>
-          </CardHeader>
-          <CardContent>
-            <p className="text-sm text-muted-foreground mb-4">
-              No payment reference found in the URL. Please check your payment link or contact support.
-            </p>
-            <div className="flex gap-2">
-              <Button variant="outline" onClick={() => router.push("/pricing")} className="flex-1">
-                View Plans
-              </Button>
-              <Button onClick={() => router.push("/chat")} className="flex-1">
-                Go to Dashboard
-              </Button>
-            </div>
-          </CardContent>
-        </Card>
+      <div className="min-h-screen w-full overflow-y-auto py-4 px-4 sm:px-6">
+        <div className="mx-auto max-w-md">
+          <Card className="w-full">
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2 text-destructive text-base sm:text-lg">
+                <AlertCircle className="h-4 w-4 sm:h-5 sm:w-5 flex-shrink-0" />
+                Invalid Payment Reference
+              </CardTitle>
+            </CardHeader>
+            <CardContent>
+              <p className="text-xs sm:text-sm text-muted-foreground mb-4">
+                No payment reference found in the URL. Please check your payment link or contact support.
+              </p>
+              <div className="flex flex-col sm:flex-row gap-2">
+                <Button variant="outline" onClick={() => router.push("/pricing")} className="flex-1 text-xs sm:text-sm">
+                  View Plans
+                </Button>
+                <Button onClick={() => router.push("/chat")} className="flex-1 text-xs sm:text-sm">
+                  Go to Dashboard
+                </Button>
+              </div>
+            </CardContent>
+          </Card>
+        </div>
       </div>
     );
   }
 
   return (
-    <div className="min-h-dvh flex items-center justify-center p-4">
-      <div className="w-full max-w-2xl space-y-6">
+    <div className="min-h-screen w-full overflow-y-auto py-4 px-4 sm:px-6">
+      <div className="mx-auto w-full max-w-2xl space-y-4 sm:space-y-6">
         {verifying ? (
           <Card>
             <CardContent className="pt-6">
-              <div className="flex flex-col items-center justify-center py-8">
-                <Loader2 className="h-12 w-12 animate-spin text-primary mb-4" />
-                <h2 className="text-xl font-semibold mb-2">Verifying Payment</h2>
-                <p className="text-sm text-muted-foreground text-center">
+              <div className="flex flex-col items-center justify-center py-6 sm:py-8">
+                <Loader2 className="h-10 w-10 sm:h-12 sm:w-12 animate-spin text-primary mb-4" />
+                <h2 className="text-lg sm:text-xl font-semibold mb-2 text-center">Verifying Payment</h2>
+                <p className="text-xs sm:text-sm text-muted-foreground text-center px-4">
                   Please wait while we confirm your payment...
                 </p>
               </div>
@@ -231,18 +237,18 @@ export default function PaymentSuccessPage() {
         ) : error && !payment ? (
           <Card>
             <CardHeader>
-              <CardTitle className="flex items-center gap-2 text-destructive">
-                <AlertCircle className="h-5 w-5" />
+              <CardTitle className="flex items-center gap-2 text-destructive text-base sm:text-lg">
+                <AlertCircle className="h-4 w-4 sm:h-5 sm:w-5 flex-shrink-0" />
                 Verification Failed
               </CardTitle>
             </CardHeader>
             <CardContent>
-              <p className="text-sm text-muted-foreground mb-4">{error}</p>
-              <div className="flex gap-2">
-                <Button variant="outline" onClick={handleRetry} className="flex-1">
+              <p className="text-xs sm:text-sm text-muted-foreground mb-4 break-words">{error}</p>
+              <div className="flex flex-col sm:flex-row gap-2">
+                <Button variant="outline" onClick={handleRetry} className="flex-1 text-xs sm:text-sm">
                   Retry Verification
                 </Button>
-                <Button onClick={() => router.push("/pricing")} className="flex-1">
+                <Button onClick={() => router.push("/pricing")} className="flex-1 text-xs sm:text-sm">
                   Back to Plans
                 </Button>
               </div>
@@ -253,10 +259,10 @@ export default function PaymentSuccessPage() {
             {/* Success Message */}
             <Card className="border-green-500/20 bg-green-500/5">
               <CardContent className="pt-6">
-                <div className="flex flex-col items-center justify-center py-4">
-                  <CheckCircle2 className="h-16 w-16 text-green-500 mb-4" />
-                  <h1 className="text-2xl font-bold mb-2">Payment Successful!</h1>
-                  <p className="text-sm text-muted-foreground text-center">
+                <div className="flex flex-col items-center justify-center py-4 px-2">
+                  <CheckCircle2 className="h-12 w-12 sm:h-16 sm:w-16 text-green-500 mb-3 sm:mb-4" />
+                  <h1 className="text-xl sm:text-2xl font-bold mb-2 text-center">Payment Successful!</h1>
+                  <p className="text-xs sm:text-sm text-muted-foreground text-center px-2">
                     Your payment has been processed successfully.
                   </p>
                 </div>
@@ -266,15 +272,15 @@ export default function PaymentSuccessPage() {
             {/* Payment Details */}
             {payment && (
               <Card>
-                <CardHeader>
-                  <CardTitle>Payment Details</CardTitle>
-                  <CardDescription>Transaction information</CardDescription>
+                <CardHeader className="pb-3">
+                  <CardTitle className="text-base sm:text-lg">Payment Details</CardTitle>
+                  <CardDescription className="text-xs sm:text-sm">Transaction information</CardDescription>
                 </CardHeader>
-                <CardContent className="space-y-4">
-                  <div className="grid grid-cols-2 gap-4">
+                <CardContent className="space-y-3 sm:space-y-4">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-4">
                     <div>
-                      <p className="text-xs uppercase text-muted-foreground mb-1">Amount Paid</p>
-                      <p className="text-lg font-semibold">
+                      <p className="text-[10px] sm:text-xs uppercase text-muted-foreground mb-1">Amount Paid</p>
+                      <p className="text-base sm:text-lg font-semibold break-words">
                         {payment.currency && payment.amount ? (
                           new Intl.NumberFormat(undefined, {
                             style: "currency",
@@ -286,22 +292,22 @@ export default function PaymentSuccessPage() {
                       </p>
                     </div>
                     <div>
-                      <p className="text-xs uppercase text-muted-foreground mb-1">Status</p>
-                      <p className="text-lg font-semibold capitalize">{payment.status || "N/A"}</p>
+                      <p className="text-[10px] sm:text-xs uppercase text-muted-foreground mb-1">Status</p>
+                      <p className="text-base sm:text-lg font-semibold capitalize break-words">{payment.status || "N/A"}</p>
                     </div>
                     {payment.transaction_id && (
-                      <div className="col-span-2">
-                        <p className="text-xs uppercase text-muted-foreground mb-1">Transaction ID</p>
-                        <p className="text-sm font-mono break-all">{payment.transaction_id}</p>
+                      <div className="col-span-1 sm:col-span-2">
+                        <p className="text-[10px] sm:text-xs uppercase text-muted-foreground mb-1">Transaction ID</p>
+                        <p className="text-xs sm:text-sm font-mono break-all word-break-all">{payment.transaction_id}</p>
                       </div>
                     )}
                     <div>
-                      <p className="text-xs uppercase text-muted-foreground mb-1">Payment Method</p>
-                      <p className="text-sm capitalize">{payment.provider || "N/A"}</p>
+                      <p className="text-[10px] sm:text-xs uppercase text-muted-foreground mb-1">Payment Method</p>
+                      <p className="text-xs sm:text-sm capitalize break-words">{payment.provider || "N/A"}</p>
                     </div>
                     <div>
-                      <p className="text-xs uppercase text-muted-foreground mb-1">Date</p>
-                      <p className="text-sm">
+                      <p className="text-[10px] sm:text-xs uppercase text-muted-foreground mb-1">Date</p>
+                      <p className="text-xs sm:text-sm break-words">
                         {payment.created_at ? (
                           new Date(payment.created_at).toLocaleDateString(undefined, {
                             year: "numeric",
@@ -315,9 +321,9 @@ export default function PaymentSuccessPage() {
                         )}
                       </p>
                     </div>
-                    <div className="col-span-2">
-                      <p className="text-xs uppercase text-muted-foreground mb-1">Reference</p>
-                      <p className="text-sm font-mono break-all">{payment.reference || "N/A"}</p>
+                    <div className="col-span-1 sm:col-span-2">
+                      <p className="text-[10px] sm:text-xs uppercase text-muted-foreground mb-1">Reference</p>
+                      <p className="text-xs sm:text-sm font-mono break-all word-break-all">{payment.reference || "N/A"}</p>
                     </div>
                   </div>
                 </CardContent>
@@ -327,26 +333,26 @@ export default function PaymentSuccessPage() {
             {/* Subscription Status */}
             {subscription && (
               <Card>
-                <CardHeader>
-                  <CardTitle>Subscription Status</CardTitle>
-                  <CardDescription>Your active subscription</CardDescription>
+                <CardHeader className="pb-3">
+                  <CardTitle className="text-base sm:text-lg">Subscription Status</CardTitle>
+                  <CardDescription className="text-xs sm:text-sm">Your active subscription</CardDescription>
                 </CardHeader>
                 <CardContent>
-                  <div className="space-y-2">
-                    <div className="flex justify-between items-center">
-                      <span className="text-sm text-muted-foreground">Plan</span>
-                      <span className="font-semibold">{subscription.plan?.name || "N/A"}</span>
+                  <div className="space-y-2 sm:space-y-3">
+                    <div className="flex justify-between items-center gap-2">
+                      <span className="text-xs sm:text-sm text-muted-foreground">Plan</span>
+                      <span className="text-xs sm:text-sm font-semibold text-right break-words">{subscription.plan?.name || "N/A"}</span>
                     </div>
-                    <div className="flex justify-between items-center">
-                      <span className="text-sm text-muted-foreground">Status</span>
-                      <span className={`font-semibold capitalize ${subscription.is_active ? "text-green-500" : "text-muted-foreground"}`}>
+                    <div className="flex justify-between items-center gap-2">
+                      <span className="text-xs sm:text-sm text-muted-foreground">Status</span>
+                      <span className={`text-xs sm:text-sm font-semibold capitalize ${subscription.is_active ? "text-green-500" : "text-muted-foreground"}`}>
                         {subscription.is_active ? "Active" : "Inactive"}
                       </span>
                     </div>
                     {subscription.days_left !== undefined && (
-                      <div className="flex justify-between items-center">
-                        <span className="text-sm text-muted-foreground">Days Remaining</span>
-                        <span className="font-semibold">{subscription.days_left}</span>
+                      <div className="flex justify-between items-center gap-2">
+                        <span className="text-xs sm:text-sm text-muted-foreground">Days Remaining</span>
+                        <span className="text-xs sm:text-sm font-semibold">{subscription.days_left}</span>
                       </div>
                     )}
                   </div>
@@ -357,13 +363,13 @@ export default function PaymentSuccessPage() {
             {/* Pending Payment Warning */}
             {error && payment?.status === "pending" && (
               <Card className="border-yellow-500/20 bg-yellow-500/5">
-                <CardContent className="pt-6">
-                  <div className="flex items-start gap-3">
-                    <AlertCircle className="h-5 w-5 text-yellow-500 mt-0.5" />
-                    <div className="flex-1">
-                      <p className="text-sm font-medium mb-1">Payment Processing</p>
-                      <p className="text-sm text-muted-foreground mb-4">{error}</p>
-                      <Button variant="outline" size="sm" onClick={handleRetry}>
+                <CardContent className="pt-4 sm:pt-6">
+                  <div className="flex items-start gap-2 sm:gap-3">
+                    <AlertCircle className="h-4 w-4 sm:h-5 sm:w-5 text-yellow-500 mt-0.5 flex-shrink-0" />
+                    <div className="flex-1 min-w-0">
+                      <p className="text-xs sm:text-sm font-medium mb-1">Payment Processing</p>
+                      <p className="text-xs sm:text-sm text-muted-foreground mb-3 sm:mb-4 break-words">{error}</p>
+                      <Button variant="outline" size="sm" onClick={handleRetry} className="text-xs sm:text-sm w-full sm:w-auto">
                         Retry Verification
                       </Button>
                     </div>
@@ -373,11 +379,11 @@ export default function PaymentSuccessPage() {
             )}
 
             {/* Action Buttons */}
-            <div className="flex flex-col sm:flex-row gap-3">
+            <div className="flex flex-col sm:flex-row gap-2 sm:gap-3 pb-4 sm:pb-0">
               <Button
                 onClick={() => router.push("/chat")}
-                className="flex-1 button-polished"
-                size="lg"
+                className="flex-1 button-polished text-xs sm:text-sm h-10 sm:h-11"
+                size="default"
               >
                 Go to Dashboard
               </Button>
@@ -385,8 +391,8 @@ export default function PaymentSuccessPage() {
                 <Button
                   variant="outline"
                   onClick={() => router.push("/profile")}
-                  className="flex-1"
-                  size="lg"
+                  className="flex-1 text-xs sm:text-sm h-10 sm:h-11"
+                  size="default"
                 >
                   View Subscription
                 </Button>
@@ -394,8 +400,8 @@ export default function PaymentSuccessPage() {
               <Button
                 variant="outline"
                 onClick={() => router.push("/pricing")}
-                className="flex-1"
-                size="lg"
+                className="flex-1 text-xs sm:text-sm h-10 sm:h-11"
+                size="default"
               >
                 Continue Shopping
               </Button>
@@ -404,6 +410,29 @@ export default function PaymentSuccessPage() {
         )}
       </div>
     </div>
+  );
+}
+
+export default function PaymentSuccessPage() {
+  return (
+    <Suspense
+      fallback={
+        <div className="min-h-screen w-full overflow-y-auto py-4 px-4 sm:px-6">
+          <div className="mx-auto max-w-md">
+            <Card className="w-full">
+              <CardContent className="pt-6">
+                <div className="flex flex-col items-center justify-center py-6 sm:py-8">
+                  <Loader2 className="h-10 w-10 sm:h-12 sm:w-12 animate-spin text-primary mb-4" />
+                  <h2 className="text-lg sm:text-xl font-semibold mb-2 text-center">Loading...</h2>
+                </div>
+              </CardContent>
+            </Card>
+          </div>
+        </div>
+      }
+    >
+      <PaymentSuccessContent />
+    </Suspense>
   );
 }
 

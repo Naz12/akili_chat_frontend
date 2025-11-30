@@ -572,7 +572,7 @@ axiosInstance.interceptors.response.use(
     
     // Special handling for login endpoint
     if (status === 401 && originalRequest?.url?.includes("/login") && originalRequest.auth === false) {
-      throw new Error(message || "Invalid email or password");
+      throw new Error("Incorrect email or password");
     }
     
     throw new Error(message || `Request failed with status ${status}`);

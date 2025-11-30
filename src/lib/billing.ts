@@ -81,53 +81,91 @@ export async function comparePlans(planIds: number[]): Promise<{ plans: Plan[] }
 
 export interface Subscription {
   id: number;
-  user_id: number;
-  plan_id: number;
+  user_id?: number;
+  plan_id?: number;
   start_date: string;
   end_date: string;
   tokens_used: number;
   is_active: boolean;
-  auto_renew: boolean;
+  auto_renew?: boolean;
   tokens_available: number;
+  days_left?: number;
+  is_expired?: boolean;
   plan?: Plan;
-}
-
-export interface CreateSubscriptionResponse {
-  message: string;
-  subscription?: Subscription;
-  payment?: {
-    id: number;
-    reference: string;
-    amount: number;
-    currency: string;
+  engine?: {
+    name: string;
     provider: string;
-    status: string;
-    checkout_url: string;
+    max_tokens: number;
+    price_per_1k: number;
+    is_vision_support: boolean;
   };
 }
 
+// Response for free plan subscription
+export interface FreeSubscriptionResponse {
+  message: string;
+  subscription: Subscription;
+}
+
+// Response for paid plan subscription
+export interface PaidSubscriptionResponse {
+  payment_method: string;
+  payment_id: number;
+  reference: string;
+  checkout_url: string;
+  subscription_id: number;
+  status: string;
+}
+
+export type CreateSubscriptionResponse = FreeSubscriptionResponse | PaidSubscriptionResponse;
+
 export async function createSubscription(planId: number, paymentMethod?: string): Promise<CreateSubscriptionResponse> {
   const region = getUserRegion();
-  return apiFetch<CreateSubscriptionResponse>(`/${region}/subscribe`, {
+  const response = await apiFetch<FreeSubscriptionResponse | PaidSubscriptionResponse>(`/${region}/subscribe`, {
     method: "POST",
     body: {
       plan_id: planId,
       ...(paymentMethod && { payment_method: paymentMethod }),
     },
   });
+  
+  // Type guard to check if it's a paid subscription response
+  if ("payment_method" in response && "checkout_url" in response) {
+    return response as PaidSubscriptionResponse;
+  }
+  return response as FreeSubscriptionResponse;
 }
 
-export async function getCurrentSubscription(): Promise<Subscription> {
-  const region = getUserRegion();
-  return apiFetch<Subscription>(`/${region}/subscription`, { method: "GET" });
+export interface CurrentSubscriptionResponse {
+  subscription: Subscription | null;
+  plan?: Plan & { is_guest_mode?: boolean };
 }
 
-export async function hasSubscription(): Promise<{ has_subscription: boolean; subscription_id?: number; plan_name?: string }> {
+export async function getCurrentSubscription(): Promise<Subscription | null> {
   const region = getUserRegion();
-  return apiFetch<{ has_subscription: boolean; subscription_id?: number; plan_name?: string }>(
-    `/${region}/user/has-subscription`,
-    { method: "GET" }
-  );
+  const response = await apiFetch<Subscription | CurrentSubscriptionResponse>(`/${region}/subscription`, { method: "GET" });
+  
+  // Handle case where API returns subscription directly (active subscription)
+  if ("id" in response && "start_date" in response) {
+    return response as Subscription;
+  }
+  
+  // Handle case where API returns { subscription: null, plan: {...} } (no active subscription)
+  if ("subscription" in response) {
+    return response.subscription;
+  }
+  
+  return null;
+}
+
+export interface HasSubscriptionResponse {
+  has_active_subscription: boolean;
+  is_vision_support: boolean;
+}
+
+export async function hasSubscription(): Promise<HasSubscriptionResponse> {
+  const region = getUserRegion();
+  return apiFetch<HasSubscriptionResponse>(`/${region}/user/has-subscription`, { method: "GET" });
 }
 
 export interface PaginatedResponse<T> {
@@ -175,14 +213,23 @@ export async function updateSubscription(
   });
 }
 
-export async function cancelSubscription(subscriptionId: number): Promise<{ message: string }> {
+export interface CancelSubscriptionResponse {
+  message: string;
+  subscription: Subscription;
+}
+
+export async function cancelSubscription(subscriptionId: number): Promise<CancelSubscriptionResponse> {
   const region = getUserRegion();
-  return apiFetch<{ message: string }>(`/${region}/subscriptions/${subscriptionId}`, { method: "DELETE" });
+  return apiFetch<CancelSubscriptionResponse>(`/${region}/subscriptions/${subscriptionId}`, { method: "DELETE" });
 }
 
 export interface RenewalStatus {
+  subscription_id: number;
   auto_renew: boolean;
   next_renewal_date: string;
+  days_until_renewal: number;
+  payment_method: string;
+  payment_method_status: string;
   grace_period_ends_at: string | null;
   payment_failure_count: number;
 }
@@ -192,24 +239,55 @@ export async function getRenewalStatus(): Promise<RenewalStatus> {
   return apiFetch<RenewalStatus>(`/${region}/subscriptions/renewal-status`, { method: "GET" });
 }
 
-export async function renewSubscription(subscriptionId: number): Promise<{ message: string }> {
-  const region = getUserRegion();
-  return apiFetch<{ message: string }>(`/${region}/subscriptions/${subscriptionId}/renew`, { method: "POST" });
+export interface RenewSubscriptionResponse {
+  message: string;
+  subscription: Subscription;
 }
 
-export async function getUpgradeOptions(): Promise<Plan[]> {
+export async function renewSubscription(subscriptionId: number): Promise<RenewSubscriptionResponse> {
   const region = getUserRegion();
-  return apiFetch<Plan[]>(`/${region}/subscriptions/upgrade-options`, { method: "GET" });
+  return apiFetch<RenewSubscriptionResponse>(`/${region}/subscriptions/${subscriptionId}/renew`, { method: "POST" });
 }
 
-export async function getDowngradeOptions(): Promise<Plan[]> {
-  const region = getUserRegion();
-  return apiFetch<Plan[]>(`/${region}/subscriptions/downgrade-options`, { method: "GET" });
+export interface UpgradeOptionsResponse {
+  current_plan: {
+    id: number;
+    name: string;
+    monthly_price: number;
+  };
+  upgrade_options: Plan[];
 }
 
-export async function getPaymentFailureHistory(): Promise<{ data: Payment[] }> {
+export interface DowngradeOptionsResponse {
+  current_plan: {
+    id: number;
+    name: string;
+    monthly_price: number;
+  };
+  downgrade_options: Plan[];
+}
+
+export async function getUpgradeOptions(): Promise<UpgradeOptionsResponse> {
   const region = getUserRegion();
-  return apiFetch<{ data: Payment[] }>(`/${region}/subscriptions/payment-failure-history`, { method: "GET" });
+  return apiFetch<UpgradeOptionsResponse>(`/${region}/subscriptions/upgrade-options`, { method: "GET" });
+}
+
+export async function getDowngradeOptions(): Promise<DowngradeOptionsResponse> {
+  const region = getUserRegion();
+  return apiFetch<DowngradeOptionsResponse>(`/${region}/subscriptions/downgrade-options`, { method: "GET" });
+}
+
+export interface PaymentFailureHistory {
+  subscription_id: number;
+  payment_failure_count: number;
+  grace_period_ends_at: string | null;
+  is_in_grace_period: boolean;
+  has_grace_period_expired: boolean;
+}
+
+export async function getPaymentFailureHistory(): Promise<PaymentFailureHistory> {
+  const region = getUserRegion();
+  return apiFetch<PaymentFailureHistory>(`/${region}/subscriptions/payment-failure-history`, { method: "GET" });
 }
 
 // ==================== TOKEN USAGE ====================
@@ -255,6 +333,16 @@ export async function getUsageStats(): Promise<UsageStats> {
   return apiFetch<UsageStats>(`/${region}/token-usage/stats`, { method: "GET" });
 }
 
+export interface DailyUsageItem {
+  date: string;
+  tokens_used: number;
+  messages_count: number;
+}
+
+export interface DailyUsageResponse {
+  daily_usage: DailyUsageItem[];
+}
+
 export interface DailyUsage {
   date: string;
   tokens: number;
@@ -263,7 +351,24 @@ export interface DailyUsage {
 
 export async function getDailyUsage(): Promise<DailyUsage[]> {
   const region = getUserRegion();
-  return apiFetch<DailyUsage[]>(`/${region}/token-usage/daily`, { method: "GET" });
+  const response = await apiFetch<DailyUsageResponse>(`/${region}/token-usage/daily`, { method: "GET" });
+  // Transform API response to match existing interface for backward compatibility
+  return response.daily_usage.map((item) => ({
+    date: item.date,
+    tokens: item.tokens_used,
+    messages: item.messages_count,
+  }));
+}
+
+export interface WeeklyUsageItem {
+  week_start: string;
+  week_end: string;
+  tokens_used: number;
+  messages_count: number;
+}
+
+export interface WeeklyUsageResponse {
+  weekly_usage: WeeklyUsageItem[];
 }
 
 export interface WeeklyUsage {
@@ -274,7 +379,24 @@ export interface WeeklyUsage {
 
 export async function getWeeklyUsage(): Promise<WeeklyUsage[]> {
   const region = getUserRegion();
-  return apiFetch<WeeklyUsage[]>(`/${region}/token-usage/weekly`, { method: "GET" });
+  const response = await apiFetch<WeeklyUsageResponse>(`/${region}/token-usage/weekly`, { method: "GET" });
+  // Transform API response to match existing interface for backward compatibility
+  return response.weekly_usage.map((item) => ({
+    week: `${item.week_start} - ${item.week_end}`,
+    tokens: item.tokens_used,
+    messages: item.messages_count,
+  }));
+}
+
+export interface MonthlyUsageItem {
+  month: string;
+  month_name: string;
+  tokens_used: number;
+  messages_count: number;
+}
+
+export interface MonthlyUsageResponse {
+  monthly_usage: MonthlyUsageItem[];
 }
 
 export interface MonthlyUsage {
@@ -285,7 +407,28 @@ export interface MonthlyUsage {
 
 export async function getMonthlyUsage(): Promise<MonthlyUsage[]> {
   const region = getUserRegion();
-  return apiFetch<MonthlyUsage[]>(`/${region}/token-usage/monthly`, { method: "GET" });
+  const response = await apiFetch<MonthlyUsageResponse>(`/${region}/token-usage/monthly`, { method: "GET" });
+  // Transform API response to match existing interface for backward compatibility
+  return response.monthly_usage.map((item) => ({
+    month: item.month,
+    tokens: item.tokens_used,
+    messages: item.messages_count,
+  }));
+}
+
+export interface TokensOverTime {
+  date: string;
+  tokens: number;
+}
+
+export interface PeakHour {
+  hour: number;
+  messages_count: number;
+}
+
+export interface UsageAnalyticsResponse {
+  tokens_over_time: TokensOverTime[];
+  peak_hours: PeakHour[];
 }
 
 export interface UsageAnalytics {
@@ -295,11 +438,80 @@ export interface UsageAnalytics {
   peak_usage_day: string;
   trend: "increasing" | "decreasing" | "stable";
   projected_monthly_usage: number;
+  // Add API response fields
+  tokens_over_time?: TokensOverTime[];
+  peak_hours?: PeakHour[];
 }
 
 export async function getUsageAnalytics(): Promise<UsageAnalytics> {
   const region = getUserRegion();
-  return apiFetch<UsageAnalytics>(`/${region}/token-usage/analytics`, { method: "GET" });
+  const response = await apiFetch<UsageAnalyticsResponse>(`/${region}/token-usage/analytics`, { method: "GET" });
+  
+  // Calculate aggregated stats from tokens_over_time
+  const totalTokens = response.tokens_over_time.reduce((sum, item) => sum + item.tokens, 0);
+  const totalMessages = response.peak_hours.reduce((sum, item) => sum + item.messages_count, 0);
+  const avgTokensPerMessage = totalMessages > 0 ? totalTokens / totalMessages : 0;
+  
+  // Find peak usage day
+  const peakDay = response.tokens_over_time.reduce((max, item) => 
+    item.tokens > max.tokens ? item : max, 
+    response.tokens_over_time[0] || { date: "", tokens: 0 }
+  );
+  
+  // Calculate trend (simplified - compare first half vs second half)
+  const midPoint = Math.floor(response.tokens_over_time.length / 2);
+  const firstHalf = response.tokens_over_time.slice(0, midPoint).reduce((sum, item) => sum + item.tokens, 0);
+  const secondHalf = response.tokens_over_time.slice(midPoint).reduce((sum, item) => sum + item.tokens, 0);
+  const trend: "increasing" | "decreasing" | "stable" = 
+    secondHalf > firstHalf * 1.1 ? "increasing" :
+    secondHalf < firstHalf * 0.9 ? "decreasing" : "stable";
+  
+  // Project monthly usage (average daily * 30)
+  const avgDaily = response.tokens_over_time.length > 0 
+    ? totalTokens / response.tokens_over_time.length 
+    : 0;
+  const projectedMonthly = avgDaily * 30;
+  
+  return {
+    total_tokens: totalTokens,
+    total_messages: totalMessages,
+    average_tokens_per_message: avgTokensPerMessage,
+    peak_usage_day: peakDay.date,
+    trend,
+    projected_monthly_usage: projectedMonthly,
+    tokens_over_time: response.tokens_over_time,
+    peak_hours: response.peak_hours,
+  };
+}
+
+export interface QuotaStatusResponse {
+  subscription_id: number;
+  plan: {
+    id: number;
+    name: string;
+    max_tokens: number;
+    daily_message_limit: number;
+  };
+  tokens: {
+    used: number;
+    quota: number;
+    remaining: number;
+    percentage_used: number;
+    percentage_remaining: number;
+  };
+  messages: {
+    used_today: number;
+    limit: number;
+    remaining: number;
+    percentage_used: number;
+    percentage_remaining: number;
+  };
+  subscription: {
+    days_remaining: number;
+    is_active: boolean;
+    is_expired: boolean;
+  };
+  warnings: string[];
 }
 
 export interface QuotaStatus {
@@ -312,11 +524,43 @@ export interface QuotaStatus {
   days_remaining: number;
   status_message: string;
   is_quota_exceeded: boolean;
+  // Additional fields from API
+  subscription_id?: number;
+  plan?: {
+    id: number;
+    name: string;
+    max_tokens: number;
+    daily_message_limit: number;
+  };
+  warnings?: string[];
 }
 
 export async function getQuotaStatus(): Promise<QuotaStatus> {
   const region = getUserRegion();
-  return apiFetch<QuotaStatus>(`/${region}/token-usage/quota-status`, { method: "GET" });
+  const response = await apiFetch<QuotaStatusResponse>(`/${region}/token-usage/quota-status`, { method: "GET" });
+  
+  // Transform nested structure to flat structure for backward compatibility
+  const isQuotaExceeded = response.tokens.percentage_used >= 100 || response.messages.percentage_used >= 100;
+  const statusMessage = isQuotaExceeded 
+    ? "Quota exceeded. Please upgrade your plan."
+    : response.warnings.length > 0
+    ? response.warnings.join(". ")
+    : "Quota status normal";
+  
+  return {
+    tokens_used: response.tokens.used,
+    max_tokens: response.tokens.quota,
+    tokens_remaining: response.tokens.remaining,
+    percentage_used: response.tokens.percentage_used,
+    daily_messages_used: response.messages.used_today,
+    daily_message_limit: response.messages.limit,
+    days_remaining: response.subscription.days_remaining,
+    status_message: statusMessage,
+    is_quota_exceeded: isQuotaExceeded,
+    subscription_id: response.subscription_id,
+    plan: response.plan,
+    warnings: response.warnings,
+  };
 }
 
 export async function exportUsageData(opts?: {
@@ -415,11 +659,14 @@ export async function getUpcomingCharges(): Promise<UpcomingCharge> {
 export interface PaymentMethod {
   id: number;
   type: string;
-  last4: string;
-  brand: string;
-  exp_month: number;
-  exp_year: number;
   is_default: boolean;
+  last_four: string | null;
+  provider: string;
+  // Optional fields that may be present for card-based methods
+  last4?: string; // Legacy field for backward compatibility
+  brand?: string;
+  exp_month?: number;
+  exp_year?: number;
 }
 
 export interface PaymentMethodsResponse {
@@ -432,12 +679,14 @@ export async function getPaymentMethods(): Promise<PaymentMethodsResponse> {
 }
 
 export async function addPaymentMethod(payload: {
-  provider: string;
-  payment_method_id: string;
-  is_default?: boolean;
-}): Promise<{ message: string; payment_method: PaymentMethod }> {
+  payment_method: string; // "stripe", "chapa", or "telebirr"
+  payment_details?: {
+    card_last_four?: string;
+    [key: string]: unknown;
+  };
+}): Promise<{ message: string; payment_method: string }> {
   const region = getUserRegion();
-  return apiFetch<{ message: string; payment_method: PaymentMethod }>(`/${region}/billing/payment-methods`, {
+  return apiFetch<{ message: string; payment_method: string }>(`/${region}/billing/payment-methods`, {
     method: "POST",
     body: payload,
   });
@@ -558,6 +807,74 @@ export async function verifyPayment(reference: string): Promise<{ message: strin
   });
 }
 
+export interface PollPaymentStatusOptions {
+  maxAttempts?: number;
+  interval?: number;
+}
+
+export interface PollPaymentStatusResult {
+  success: boolean;
+  payment: Payment;
+  attempts: number;
+}
+
+/**
+ * Poll payment status until it's no longer pending or max attempts reached
+ */
+export async function pollPaymentStatus(
+  reference: string,
+  options: PollPaymentStatusOptions = {}
+): Promise<PollPaymentStatusResult> {
+  const { maxAttempts = 15, interval = 2000 } = options;
+  let attempts = 0;
+
+  while (attempts < maxAttempts) {
+    try {
+      const { payment } = await getPaymentStatus(reference);
+      
+      // If payment is successful or failed, return immediately
+      if (payment.status === "success" || payment.status === "failed") {
+        return {
+          success: payment.status === "success",
+          payment,
+          attempts: attempts + 1,
+        };
+      }
+      
+      // If still pending, wait and try again
+      if (payment.status === "pending") {
+        attempts++;
+        if (attempts < maxAttempts) {
+          await new Promise((resolve) => setTimeout(resolve, interval));
+          continue;
+        }
+        // Max attempts reached, return pending status
+        return {
+          success: false,
+          payment,
+          attempts,
+        };
+      }
+      
+      // For any other status, return immediately
+      return {
+        success: payment.status === "success",
+        payment,
+        attempts: attempts + 1,
+      };
+    } catch (error) {
+      attempts++;
+      if (attempts >= maxAttempts) {
+        throw error;
+      }
+      await new Promise((resolve) => setTimeout(resolve, interval));
+    }
+  }
+
+  // Should not reach here, but return error state
+  throw new Error("Max polling attempts reached");
+}
+
 export async function getPaymentHistory(opts?: {
   status?: "pending" | "success" | "failed" | "refunded";
   provider?: string;
@@ -599,57 +916,151 @@ export async function cancelPayment(paymentId: number): Promise<{ message: strin
   return apiFetch<{ message: string }>(`/${region}/payments/${paymentId}/cancel`, { method: "POST" });
 }
 
-export async function requestRefund(paymentId: number, opts?: { amount?: number; reason?: string }): Promise<{
+export interface RequestRefundResponse {
+  message: string;
+  payment: {
+    id: number;
+    status: string;
+    refund_amount: number;
+  };
+}
+
+export interface RequestRefundResult {
   message: string;
   refund: {
     id: number;
     amount: number;
     status: string;
   };
-}> {
-  const region = getUserRegion();
-  return apiFetch<{ message: string; refund: { id: number; amount: number; status: string } }>(
-    `/${region}/payments/${paymentId}/refund`,
-    {
-      method: "POST",
-      body: opts || {},
-    }
-  );
 }
 
-export async function getRefundStatus(paymentId: number): Promise<{
+export async function requestRefund(paymentId: number, opts?: { amount?: number; reason?: string }): Promise<RequestRefundResult> {
+  const region = getUserRegion();
+  const response = await apiFetch<RequestRefundResponse>(`/${region}/payments/${paymentId}/refund`, {
+    method: "POST",
+    body: opts || {},
+  });
+  
+  // Transform to match existing interface for backward compatibility
+  return {
+    message: response.message,
+    refund: {
+      id: response.payment.id,
+      amount: response.payment.refund_amount,
+      status: response.payment.status,
+    },
+  };
+}
+
+export interface RefundStatusResponse {
+  payment_id: number;
+  is_refunded: boolean;
+  refund_status: string;
+  refund_details: {
+    amount: number;
+    refunded_at: string;
+    reason?: string;
+  };
+}
+
+export interface RefundStatus {
   refunded: boolean;
   refund_amount: number;
   refund_date: string;
   status: string;
-}> {
-  const region = getUserRegion();
-  return apiFetch<{ refunded: boolean; refund_amount: number; refund_date: string; status: string }>(
-    `/${region}/payments/${paymentId}/refund-status`,
-    { method: "GET" }
-  );
+  // Additional fields from API
+  payment_id?: number;
+  reason?: string;
 }
 
-export async function downloadReceipt(paymentId: number): Promise<Blob> {
+export async function getRefundStatus(paymentId: number): Promise<RefundStatus> {
   const region = getUserRegion();
-  return apiFetch<Blob>(`/${region}/payments/${paymentId}/receipt`, {
+  const response = await apiFetch<RefundStatusResponse>(`/${region}/payments/${paymentId}/refund-status`, {
     method: "GET",
-    rawBody: true,
+  });
+  
+  // Transform to match existing interface for backward compatibility
+  return {
+    refunded: response.is_refunded,
+    refund_amount: response.refund_details.amount,
+    refund_date: response.refund_details.refunded_at,
+    status: response.refund_status,
+    payment_id: response.payment_id,
+    reason: response.refund_details.reason,
+  };
+}
+
+export interface PaymentReceipt {
+  receipt_number: string;
+  payment_id: number;
+  reference: string;
+  transaction_id?: string;
+  amount: number;
+  currency: string;
+  provider: string;
+  date: string;
+  user: {
+    name: string;
+    email: string;
+  };
+}
+
+export async function downloadReceipt(paymentId: number): Promise<PaymentReceipt> {
+  const region = getUserRegion();
+  return apiFetch<PaymentReceipt>(`/${region}/payments/${paymentId}/receipt`, {
+    method: "GET",
   });
 }
 
 export interface PaymentSummary {
-  total_payments: number;
-  total_amount: number;
-  successful_payments: number;
-  failed_payments: number;
-  pending_payments: number;
-  total_refunded: number;
+  total_spent: number;
+  successful_count: number;
+  failed_count: number;
+  pending_count: number;
+  last_payment_date: string;
+  // Legacy fields for backward compatibility
+  total_payments?: number;
+  total_amount?: number;
+  successful_payments?: number;
+  failed_payments?: number;
+  pending_payments?: number;
+  total_refunded?: number;
 }
 
 export async function getPaymentSummary(): Promise<PaymentSummary> {
   const region = getUserRegion();
-  return apiFetch<PaymentSummary>(`/${region}/payments/summary`, { method: "GET" });
+  const response = await apiFetch<{
+    total_spent: number;
+    successful_count: number;
+    failed_count: number;
+    pending_count: number;
+    last_payment_date: string;
+  }>(`/${region}/payments/summary`, { method: "GET" });
+  
+  // Add backward compatibility fields
+  return {
+    ...response,
+    total_payments: response.successful_count + response.failed_count + response.pending_count,
+    total_amount: response.total_spent,
+    successful_payments: response.successful_count,
+    failed_payments: response.failed_count,
+    pending_payments: response.pending_count,
+    total_refunded: 0, // Not provided by API, default to 0
+  };
+}
+
+export interface UpcomingPaymentItem {
+  subscription_id: number;
+  plan_name: string;
+  amount: number;
+  currency: string;
+  payment_date: string;
+  payment_method: string;
+  days_until_payment: number;
+}
+
+export interface UpcomingPaymentsResponse {
+  upcoming_payments: UpcomingPaymentItem[];
 }
 
 export interface UpcomingPayment {
@@ -658,13 +1069,23 @@ export interface UpcomingPayment {
   currency: string;
   plan_name: string;
   auto_renew: boolean;
+  subscription_id?: number;
+  payment_method?: string;
+  days_until_payment?: number;
 }
 
-export interface UpcomingPaymentsResponse {
-  upcoming: UpcomingPayment[];
-}
-
-export async function getUpcomingPayments(): Promise<UpcomingPaymentsResponse> {
+export async function getUpcomingPayments(): Promise<UpcomingPayment[]> {
   const region = getUserRegion();
-  return apiFetch<UpcomingPaymentsResponse>(`/${region}/payments/upcoming`, { method: "GET" });
+  const response = await apiFetch<UpcomingPaymentsResponse>(`/${region}/payments/upcoming`, { method: "GET" });
+  // Transform API response to match existing interface for backward compatibility
+  return response.upcoming_payments.map((item) => ({
+    date: item.payment_date,
+    amount: item.amount,
+    currency: item.currency,
+    plan_name: item.plan_name,
+    auto_renew: true, // Assume true if there's an upcoming payment
+    subscription_id: item.subscription_id,
+    payment_method: item.payment_method,
+    days_until_payment: item.days_until_payment,
+  }));
 }

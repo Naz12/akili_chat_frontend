@@ -96,8 +96,8 @@ export default function BillingPage() {
   }
 
   return (
-    <main className="container mx-auto flex-1 p-4 sm:p-6">
-      <div className="mx-auto max-w-4xl space-y-6">
+    <main className="container mx-auto flex-1 p-4 sm:p-6 w-full min-h-full">
+      <div className="mx-auto max-w-4xl space-y-6 w-full">
         <div className="mb-6">
           <h1 className="text-2xl sm:text-3xl font-bold">Billing & Subscription</h1>
           <p className="text-muted-foreground mt-1 text-sm sm:text-base">Manage your subscription, usage, and payment details.</p>
@@ -337,10 +337,10 @@ export default function BillingPage() {
                       >
                         <div>
                           <div className="font-medium text-sm capitalize">
-                            {method.brand} •••• {method.last4}
+                            {method.brand || method.type} {method.last_four || method.last4 ? `•••• ${method.last_four || method.last4}` : ""}
                           </div>
                           <div className="text-xs text-muted-foreground">
-                            Expires {method.exp_month}/{method.exp_year}
+                            {method.exp_month && method.exp_year ? `Expires ${method.exp_month}/${method.exp_year}` : method.provider || method.type}
                             {method.is_default && " • Default"}
                           </div>
                         </div>

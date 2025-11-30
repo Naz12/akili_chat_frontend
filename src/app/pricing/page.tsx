@@ -131,15 +131,16 @@ export default function PricingPage() {
       // For paid plans, payment is initiated
       const result = await createSubscription(Number(planId));
 
-      if (result.payment && result.payment.checkout_url) {
+      // Check if it's a paid subscription response (has checkout_url)
+      if ("checkout_url" in result && result.checkout_url) {
         // Paid plan - redirect to payment gateway
         // Store payment reference in sessionStorage for verification on return
         if (typeof window !== "undefined") {
-          sessionStorage.setItem("pending_payment_ref", result.payment.reference);
+          sessionStorage.setItem("pending_payment_ref", result.reference);
         }
         // Redirect to payment gateway
-        window.location.href = result.payment.checkout_url;
-      } else if (result.subscription) {
+        window.location.href = result.checkout_url;
+      } else if ("subscription" in result && result.subscription) {
         // Free plan - subscription created immediately
         // Redirect to chat
         setTimeout(() => {
@@ -156,9 +157,9 @@ export default function PricingPage() {
   };
 
   return (
-    <div className="min-h-dvh flex flex-col">
-      <main className="container mx-auto flex-1 p-6">
-        <section className="mx-auto max-w-5xl">
+    <div className="min-h-full w-full flex flex-col">
+      <main className="container mx-auto flex-1 p-4 sm:p-6 w-full">
+        <section className="mx-auto max-w-5xl w-full">
           <div className="text-center mb-8">
             <h1 className="text-display-md">Choose a plan</h1>
             <p className="text-body-lg text-muted-foreground mt-1">Upgrade to unlock more features and usage.</p>

@@ -315,7 +315,7 @@ export async function apiFetch<TResponse = unknown, TBody = unknown>(
     
     // Don't throw errors for 401 on login endpoint - let the login function handle it
     if (res.status === 401 && path.includes("/login") && !auth) {
-      throw new Error(message || "Invalid email or password");
+      throw new Error("Incorrect email or password");
     }
     
     throw new Error(message || `Request failed with status ${res.status}`);
