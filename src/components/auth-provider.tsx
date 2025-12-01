@@ -3,6 +3,7 @@
 import * as React from "react";
 import { getStoredUser, type User } from "@/lib/auth";
 import { isUserLoggedIn, getCurrentUser } from "@/lib/auth-state";
+import { initializeNotifications, disconnectNotifications } from "@/lib/notifications/notification-manager";
 
 interface AuthContextType {
   user: User | null;
@@ -27,14 +28,27 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     const currentUser = getCurrentUser();
     setUser(currentUser);
     setIsLoading(false);
+
+    // Initialize notifications if user is logged in
+    if (isUserLoggedIn()) {
+      initializeNotifications().catch((error) => {
+        console.error("Failed to initialize notifications:", error);
+      });
+    }
   }, []);
 
   const login = React.useCallback((userData: User) => {
     setUser(userData);
+    // Initialize notifications when user logs in
+    initializeNotifications().catch((error) => {
+      console.error("Failed to initialize notifications:", error);
+    });
   }, []);
 
   const logout = React.useCallback(() => {
     setUser(null);
+    // Disconnect notifications when user logs out
+    disconnectNotifications();
   }, []);
 
   const refreshUser = React.useCallback(() => {

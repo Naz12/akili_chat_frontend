@@ -1,57 +1,37 @@
 "use client";
 
 import * as React from "react";
-import { Bell, Check, CheckCheck, X, RefreshCw } from "lucide-react";
+import { Bell, Check, CheckCheck, RefreshCw, Wifi, WifiOff } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
-import { getNotifications, markAllNotificationsAsRead, markNotificationAsRead, type ParsedNotification } from "@/lib/chat";
+import { useNotifications } from "@/hooks/use-notifications";
+import { type ParsedNotification } from "@/lib/api/notifications";
 import { useRouter } from "next/navigation";
 import { cn } from "@/lib/utils";
 import { UserAvatar } from "@/components/user-avatar";
 
 export function NotificationsDropdown() {
-  const [notifications, setNotifications] = React.useState<ParsedNotification[]>([]);
   const [isOpen, setIsOpen] = React.useState(false);
-  const [isLoading, setIsLoading] = React.useState(false);
   const [isMarkingRead, setIsMarkingRead] = React.useState(false);
   const router = useRouter();
   const dropdownRef = React.useRef<HTMLDivElement>(null);
 
-  const unreadCount = React.useMemo(
-    () => notifications.filter((n) => n.read_at === null).length,
-    [notifications]
-  );
-
-  const fetchNotifications = React.useCallback(async () => {
-    setIsLoading(true);
-    try {
-      const data = await getNotifications();
-      console.log("Fetched notifications:", data);
-      setNotifications(data);
-    } catch (error) {
-      console.error("Failed to fetch notifications:", error);
-      // Show error to user if fetch fails
-      if (error instanceof Error) {
-        console.error("Notification error details:", error.message);
-      }
-    } finally {
-      setIsLoading(false);
-    }
-  }, []);
-
-  React.useEffect(() => {
-    fetchNotifications();
-    // Poll every 30 seconds
-    const interval = setInterval(fetchNotifications, 30000);
-    return () => clearInterval(interval);
-  }, [fetchNotifications]);
+  const {
+    notifications,
+    unreadCount,
+    isLoading,
+    isConnected,
+    markAsRead,
+    markAllAsRead,
+    refresh,
+  } = useNotifications();
 
   // Refresh notifications when dropdown opens
   React.useEffect(() => {
     if (isOpen) {
-      fetchNotifications();
+      refresh();
     }
-  }, [isOpen, fetchNotifications]);
+  }, [isOpen, refresh]);
 
   // Close dropdown when clicking outside
   React.useEffect(() => {
@@ -75,8 +55,7 @@ export function NotificationsDropdown() {
 
     setIsMarkingRead(true);
     try {
-      await markAllNotificationsAsRead();
-      await fetchNotifications();
+      await markAllAsRead();
     } catch (error) {
       console.error("Failed to mark all as read:", error);
     } finally {
@@ -88,17 +67,7 @@ export function NotificationsDropdown() {
     // Mark notification as read if it's unread
     if (notification.read_at === null) {
       try {
-        const response = await markNotificationAsRead(notification.id);
-        // Update local state with the response from server
-        setNotifications((prev) =>
-          prev.map((n) =>
-            n.id === notification.id
-              ? response.notification
-              : n
-          )
-        );
-        // Also refresh notifications to ensure consistency
-        await fetchNotifications();
+        await markAsRead(notification.id);
       } catch (error) {
         console.error("Failed to mark notification as read:", error);
         // Continue with navigation even if marking as read fails
@@ -199,10 +168,35 @@ export function NotificationsDropdown() {
         <div className="absolute right-0 top-full mt-2 w-80 sm:w-96 bg-background border border-border rounded-lg shadow-lg z-50 max-h-[500px] flex flex-col">
           {/* Header */}
           <div className="flex items-center justify-between p-4 border-b border-border">
-            <h3 className="font-semibold">Notifications</h3>
+            <div className="flex items-center gap-2">
+              <h3 className="font-semibold">Notifications</h3>
+              {isConnected ? (
+                <TooltipProvider>
+                  <Tooltip>
+                    <TooltipTrigger asChild>
+                      <Wifi className="h-4 w-4 text-green-500" />
+                    </TooltipTrigger>
+                    <TooltipContent>
+                      <p>Real-time connected</p>
+                    </TooltipContent>
+                  </Tooltip>
+                </TooltipProvider>
+              ) : (
+                <TooltipProvider>
+                  <Tooltip>
+                    <TooltipTrigger asChild>
+                      <WifiOff className="h-4 w-4 text-muted-foreground" />
+                    </TooltipTrigger>
+                    <TooltipContent>
+                      <p>Using polling fallback</p>
+                    </TooltipContent>
+                  </Tooltip>
+                </TooltipProvider>
+              )}
+            </div>
             <div className="flex items-center gap-2">
               <button
-                onClick={fetchNotifications}
+                onClick={refresh}
                 disabled={isLoading}
                 className="p-1.5 hover:bg-accent rounded-md transition-colors disabled:opacity-50"
                 aria-label="Refresh notifications"
