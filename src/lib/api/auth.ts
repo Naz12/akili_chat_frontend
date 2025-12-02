@@ -167,3 +167,22 @@ export async function resetPasswordWithCode(payload: {
   return res.data;
 }
 
+// New endpoints using the notification system
+// Use region prefix format: /local/forgot-password (buildApiUrl will add /api/v1 base)
+export async function forgotPassword(payload: { email: string }): Promise<{ message: string; success: boolean }> {
+  const region = getUserRegion();
+  const res = await axiosInstance.post<{ message: string; success: boolean }>(`/${region}/forgot-password`, payload, { auth: false } as any);
+  return res.data;
+}
+
+export async function resetPassword(payload: {
+  email: string;
+  code: string;
+  password: string;
+  password_confirmation: string;
+}): Promise<{ message: string; success: boolean }> {
+  const region = getUserRegion();
+  const res = await axiosInstance.post<{ message: string; success: boolean }>(`/${region}/reset-password`, payload, { auth: false } as any);
+  return res.data;
+}
+

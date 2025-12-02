@@ -15,6 +15,7 @@ export function ConditionalLayout({ children }: ConditionalLayoutProps) {
   const noSidebarPages = [
     "/auth/login",
     "/auth/signup",
+    "/auth/forgot-password",
     "/", // landing page
   ];
   
