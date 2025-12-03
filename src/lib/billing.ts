@@ -3,7 +3,7 @@
  */
 
 import { apiFetch, getStoredUser, getAccessToken } from "./api-client";
-import { getUserRegion } from "./config";
+import { getUserRegion, buildApiUrl } from "./config";
 import { isUserLoggedIn } from "./auth-state";
 
 // ==================== PLANS ====================
@@ -595,6 +595,14 @@ export interface BillingHistoryItem {
 
 export interface BillingHistory {
   history: BillingHistoryItem[];
+  meta?: {
+    current_page: number;
+    last_page: number;
+    per_page: number;
+    total: number;
+    from: number;
+    to: number;
+  };
 }
 
 export async function getCurrentBilling(): Promise<Subscription> {
@@ -602,9 +610,51 @@ export async function getCurrentBilling(): Promise<Subscription> {
   return apiFetch<Subscription>(`/${region}/billing/current`, { method: "GET" });
 }
 
-export async function getBillingHistory(): Promise<BillingHistory> {
+export async function getBillingHistory(opts?: { per_page?: number; page?: number }): Promise<PaginatedResponse<BillingHistoryItem> | BillingHistory> {
   const region = getUserRegion();
-  return apiFetch<BillingHistory>(`/${region}/billing/history`, { method: "GET" });
+  const params = new URLSearchParams();
+  if (opts?.per_page) params.append("per_page", opts.per_page.toString());
+  if (opts?.page) params.append("page", opts.page.toString());
+  const query = params.toString();
+  const response = await apiFetch<PaginatedResponse<BillingHistoryItem> | BillingHistory>(`/${region}/billing/history${query ? `?${query}` : ""}`, { method: "GET" });
+  
+  // Handle API response format: { history: [...], meta: {...} }
+  if ('history' in response && Array.isArray(response.history)) {
+    // If meta exists in response, use it; otherwise create default meta for backward compatibility
+    if (response.meta) {
+      return {
+        data: response.history,
+        links: {
+          first: null,
+          last: null,
+          prev: null,
+          next: null,
+        },
+        meta: response.meta,
+      };
+    } else {
+      // Backward compatibility: no meta means all items on one page
+      return {
+        data: response.history,
+        links: {
+          first: null,
+          last: null,
+          prev: null,
+          next: null,
+        },
+        meta: {
+          current_page: 1,
+          from: 1,
+          last_page: 1,
+          per_page: response.history.length,
+          to: response.history.length,
+          total: response.history.length,
+        },
+      };
+    }
+  }
+  
+  return response as PaginatedResponse<BillingHistoryItem>;
 }
 
 export interface UsageSummary {
@@ -626,20 +676,84 @@ export async function toggleAutoRenew(): Promise<{ message: string; auto_renew: 
 
 // ==================== INVOICES ====================
 
-export async function getInvoices(opts?: { per_page?: number; page?: number }): Promise<PaginatedResponse<Payment>> {
+export interface InvoiceLineItem {
+  description: string;
+  quantity: number;
+  unit_price: number;
+  total: number;
+}
+
+export interface Invoice {
+  id: number;
+  bill_id: number | null;
+  subscription_id: number | null;
+  invoice_number: string;
+  plan_name: string;
+  amount: number;
+  currency: string;
+  status: "paid" | "pending" | "cancelled" | "overdue";
+  payment_status: "succeeded" | "pending" | "failed" | "unknown";
+  due_date: string;
+  paid_at: string | null;
+  period_start: string;
+  period_end: string;
+  created_at: string;
+  line_items?: InvoiceLineItem[];
+}
+
+export interface InvoiceListResponse {
+  invoices: Invoice[];
+  meta: {
+    current_page: number;
+    last_page: number;
+    per_page: number;
+    total: number;
+    from: number;
+    to: number;
+  };
+}
+
+export async function getInvoices(opts?: { per_page?: number; page?: number }): Promise<InvoiceListResponse> {
   const region = getUserRegion();
   const params = new URLSearchParams();
   if (opts?.per_page) params.append("per_page", opts.per_page.toString());
   if (opts?.page) params.append("page", opts.page.toString());
   const query = params.toString();
-  return apiFetch<PaginatedResponse<Payment>>(`/${region}/billing/invoices${query ? `?${query}` : ""}`, {
+  return apiFetch<InvoiceListResponse>(`/${region}/billing/invoices${query ? `?${query}` : ""}`, {
     method: "GET",
   });
 }
 
-export async function getInvoice(invoiceId: number): Promise<Payment> {
+export async function getInvoice(invoiceId: number): Promise<Invoice> {
   const region = getUserRegion();
-  return apiFetch<Payment>(`/${region}/billing/invoices/${invoiceId}`, { method: "GET" });
+  return apiFetch<Invoice>(`/${region}/billing/invoices/${invoiceId}`, { method: "GET" });
+}
+
+export async function downloadInvoice(invoiceId: number): Promise<Blob> {
+  const region = getUserRegion();
+  const token = getAccessToken();
+  if (!token) {
+    throw new Error("No access token available");
+  }
+  
+  const apiUrl = buildApiUrl(`/${region}/billing/invoices/${invoiceId}/download`, region);
+  
+  const response = await fetch(apiUrl, {
+    method: "GET",
+    headers: {
+      Authorization: `Bearer ${token}`,
+    },
+  });
+
+  if (!response.ok) {
+    if (response.status === 404) {
+      throw new Error(`Invoice not found. The invoice may have been deleted or you may not have permission to access it.`);
+    }
+    const errorText = await response.text().catch(() => response.statusText);
+    throw new Error(`Failed to download invoice: ${errorText || response.statusText}`);
+  }
+
+  return response.blob();
 }
 
 export interface UpcomingCharge {
