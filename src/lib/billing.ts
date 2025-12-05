@@ -447,28 +447,37 @@ export async function getUsageAnalytics(): Promise<UsageAnalytics> {
   const region = getUserRegion();
   const response = await apiFetch<UsageAnalyticsResponse>(`/${region}/token-usage/analytics`, { method: "GET" });
   
+  // Ensure arrays exist and are not null/undefined
+  const tokensOverTime = response.tokens_over_time || [];
+  const peakHours = response.peak_hours || [];
+  
   // Calculate aggregated stats from tokens_over_time
-  const totalTokens = response.tokens_over_time.reduce((sum, item) => sum + item.tokens, 0);
-  const totalMessages = response.peak_hours.reduce((sum, item) => sum + item.messages_count, 0);
+  const totalTokens = tokensOverTime.reduce((sum, item) => sum + (item?.tokens || 0), 0);
+  const totalMessages = peakHours.reduce((sum, item) => sum + (item?.messages_count || 0), 0);
   const avgTokensPerMessage = totalMessages > 0 ? totalTokens / totalMessages : 0;
   
   // Find peak usage day
-  const peakDay = response.tokens_over_time.reduce((max, item) => 
-    item.tokens > max.tokens ? item : max, 
-    response.tokens_over_time[0] || { date: "", tokens: 0 }
-  );
+  const peakDay = tokensOverTime.length > 0
+    ? tokensOverTime.reduce((max, item) => 
+        (item?.tokens || 0) > (max?.tokens || 0) ? item : max, 
+        tokensOverTime[0] || { date: "", tokens: 0 }
+      )
+    : { date: "", tokens: 0 };
   
   // Calculate trend (simplified - compare first half vs second half)
-  const midPoint = Math.floor(response.tokens_over_time.length / 2);
-  const firstHalf = response.tokens_over_time.slice(0, midPoint).reduce((sum, item) => sum + item.tokens, 0);
-  const secondHalf = response.tokens_over_time.slice(midPoint).reduce((sum, item) => sum + item.tokens, 0);
-  const trend: "increasing" | "decreasing" | "stable" = 
-    secondHalf > firstHalf * 1.1 ? "increasing" :
-    secondHalf < firstHalf * 0.9 ? "decreasing" : "stable";
+  let trend: "increasing" | "decreasing" | "stable" = "stable";
+  if (tokensOverTime.length > 1) {
+    const midPoint = Math.floor(tokensOverTime.length / 2);
+    const firstHalf = tokensOverTime.slice(0, midPoint).reduce((sum, item) => sum + (item?.tokens || 0), 0);
+    const secondHalf = tokensOverTime.slice(midPoint).reduce((sum, item) => sum + (item?.tokens || 0), 0);
+    trend = 
+      firstHalf > 0 && secondHalf > firstHalf * 1.1 ? "increasing" :
+      firstHalf > 0 && secondHalf < firstHalf * 0.9 ? "decreasing" : "stable";
+  }
   
   // Project monthly usage (average daily * 30)
-  const avgDaily = response.tokens_over_time.length > 0 
-    ? totalTokens / response.tokens_over_time.length 
+  const avgDaily = tokensOverTime.length > 0 
+    ? totalTokens / tokensOverTime.length 
     : 0;
   const projectedMonthly = avgDaily * 30;
   
@@ -476,11 +485,11 @@ export async function getUsageAnalytics(): Promise<UsageAnalytics> {
     total_tokens: totalTokens,
     total_messages: totalMessages,
     average_tokens_per_message: avgTokensPerMessage,
-    peak_usage_day: peakDay.date,
+    peak_usage_day: peakDay?.date || "",
     trend,
     projected_monthly_usage: projectedMonthly,
-    tokens_over_time: response.tokens_over_time,
-    peak_hours: response.peak_hours,
+    tokens_over_time: tokensOverTime,
+    peak_hours: peakHours,
   };
 }
 
@@ -539,27 +548,33 @@ export async function getQuotaStatus(): Promise<QuotaStatus> {
   const region = getUserRegion();
   const response = await apiFetch<QuotaStatusResponse>(`/${region}/token-usage/quota-status`, { method: "GET" });
   
+  // Ensure nested objects exist with safe defaults
+  const tokens = response.tokens || { used: 0, quota: 0, remaining: 0, percentage_used: 0, percentage_remaining: 100 };
+  const messages = response.messages || { used_today: 0, limit: 0, percentage_used: 0 };
+  const subscription = response.subscription || { days_remaining: 0 };
+  const warnings = response.warnings || [];
+  
   // Transform nested structure to flat structure for backward compatibility
-  const isQuotaExceeded = response.tokens.percentage_used >= 100 || response.messages.percentage_used >= 100;
+  const isQuotaExceeded = (tokens.percentage_used || 0) >= 100 || (messages.percentage_used || 0) >= 100;
   const statusMessage = isQuotaExceeded 
     ? "Quota exceeded. Please upgrade your plan."
-    : response.warnings.length > 0
-    ? response.warnings.join(". ")
+    : warnings.length > 0
+    ? warnings.join(". ")
     : "Quota status normal";
   
   return {
-    tokens_used: response.tokens.used,
-    max_tokens: response.tokens.quota,
-    tokens_remaining: response.tokens.remaining,
-    percentage_used: response.tokens.percentage_used,
-    daily_messages_used: response.messages.used_today,
-    daily_message_limit: response.messages.limit,
-    days_remaining: response.subscription.days_remaining,
+    tokens_used: tokens.used || 0,
+    max_tokens: tokens.quota || 0,
+    tokens_remaining: tokens.remaining || 0,
+    percentage_used: tokens.percentage_used || 0,
+    daily_messages_used: messages.used_today || 0,
+    daily_message_limit: messages.limit || 0,
+    days_remaining: subscription.days_remaining || 0,
     status_message: statusMessage,
     is_quota_exceeded: isQuotaExceeded,
     subscription_id: response.subscription_id,
     plan: response.plan,
-    warnings: response.warnings,
+    warnings: warnings,
   };
 }
 
