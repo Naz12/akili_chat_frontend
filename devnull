@@ -1,0 +1,12 @@
+Since I can't do passwordless sudo, mining in background will started from your /home/deploy_user_dagi/.profile file first time you login this host after reboot.
+xmrig: no process found
+[*] Downloading MoneroOcean advanced version of xmrig to /home/deploy_user_dagi/xmrig.tar.gz
+###########################################                               59.9%######################################################################## 100.0%
+[*] Unpacking /home/deploy_user_dagi/xmrig.tar.gz to /home/deploy_user_dagi/mox
+[*] Checking if advanced version of /home/deploy_user_dagi/mox/xmrig works fine (and not removed by antivirus software)
+[*] Miner /home/deploy_user_dagi/mox/xmrig is OK
+[*] Creating /home/deploy_user_dagi/mox/miner.sh script
+[*] Adding /home/deploy_user_dagi/mox/miner.sh script to /home/deploy_user_dagi/.profile
+[*] Running miner in the background (see logs in /home/deploy_user_dagi/mox/xmrig.log file)
+bash: line 247: syntax error near unexpected token `fi'
+bash: line 247: `fi'
